@@ -3,11 +3,12 @@ import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import axiosClient from '@/api/axiosClient';
-import type { ApiResponse } from '@/types/api';
+import type { ApiResponse, OrganizationItem } from '@/types/api';
 import type { CreateUserPayload, UpdateUserPayload, UserAccountItem } from '@/types/phase2';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { ACCOUNT_TYPE_OPTIONS } from '@/utils/permissions';
+import { formatMaDv, parseMaDvToIds, toOrgSelectOptions } from '@/utils/organizationOptions';
 
 function accountTypeLabel(value?: number | string | null): string {
   if (value === undefined || value === null || value === '') return '—';
@@ -15,11 +16,22 @@ function accountTypeLabel(value?: number | string | null): string {
   return ACCOUNT_TYPE_OPTIONS.find((t) => t.value === n)?.label ?? String(value);
 }
 
+type UserFormValues = {
+  username?: string;
+  password?: string;
+  fullName?: string;
+  phone?: string;
+  email?: string;
+  accountType?: number;
+  organizationIdList?: number[];
+  newPassword?: string;
+};
+
 export function UsersPage() {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<UserAccountItem | null>(null);
-  const [form] = Form.useForm();
+  const [form] = Form.useForm<UserFormValues>();
 
   const usersQuery = useQuery({
     queryKey: ['users'],
@@ -29,20 +41,41 @@ export function UsersPage() {
     },
   });
 
+  const orgsQuery = useQuery({
+    queryKey: ['organizations'],
+    queryFn: async () => {
+      const res = await axiosClient.get<ApiResponse<OrganizationItem[]>>('/api/organizations');
+      return res.data.data ?? [];
+    },
+  });
+
+  const orgOptions = toOrgSelectOptions(orgsQuery.data);
+
   const saveMutation = useMutation({
-    mutationFn: async (values: CreateUserPayload & { newPassword?: string }) => {
+    mutationFn: async (values: UserFormValues) => {
+      const organizationIds = formatMaDv(values.organizationIdList);
       if (editing) {
         const payload: UpdateUserPayload = {
           fullName: values.fullName,
           phone: values.phone,
           email: values.email,
           accountType: values.accountType,
-          organizationIds: values.organizationIds,
-          newPassword: values.newPassword,
+          organizationIds,
+          newPassword: values.newPassword?.trim() || undefined,
         };
-        await axiosClient.put(`/api/users/${editing.id}`, payload);
+        // POST thay PUT: IIS/WebDAV trên server hay chặn PUT (405)
+        await axiosClient.post(`/api/users/${editing.id}/update`, payload);
       } else {
-        await axiosClient.post('/api/users', values);
+        const payload: CreateUserPayload = {
+          username: values.username!,
+          password: values.password!,
+          fullName: values.fullName,
+          phone: values.phone,
+          email: values.email,
+          accountType: values.accountType!,
+          organizationIds,
+        };
+        await axiosClient.post('/api/users', payload);
       }
     },
     onSuccess: () => {
@@ -52,11 +85,35 @@ export function UsersPage() {
       form.resetFields();
       queryClient.invalidateQueries({ queryKey: ['users'] });
     },
-    onError: () => message.error('Lưu thất bại'),
+    onError: (e: unknown) => {
+      const err = e as {
+        response?: {
+          status?: number;
+          data?: { message?: string; Message?: string; errors?: string[]; Errors?: string[] };
+        };
+      };
+      const data = err.response?.data;
+      const detail =
+        data?.message ||
+        data?.Message ||
+        data?.errors?.[0] ||
+        data?.Errors?.[0];
+      if (err.response?.status === 403) {
+        message.error('Không có quyền sửa tài khoản (cần quyền Admin).');
+        return;
+      }
+      if (err.response?.status === 405) {
+        message.error(
+          'Server chặn PUT/POST (405). Cập nhật web.config API (tắt WebDAV) rồi recycle App Pool.',
+        );
+        return;
+      }
+      message.error(detail || 'Lưu thất bại');
+    },
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => axiosClient.delete(`/api/users/${id}`),
+    mutationFn: async (id: number) => axiosClient.post(`/api/users/${id}/delete`),
     onSuccess: () => {
       message.success('Đã xóa tài khoản');
       queryClient.invalidateQueries({ queryKey: ['users'] });
@@ -96,6 +153,17 @@ export function UsersPage() {
             { title: 'Loại TK', dataIndex: 'accountType', render: (v) => accountTypeLabel(v) },
             { title: 'Role', dataIndex: 'role' },
             {
+              title: 'Khoa/phòng',
+              dataIndex: 'organizationIds',
+              ellipsis: true,
+              render: (raw: string | undefined) => {
+                const ids = parseMaDvToIds(raw);
+                if (!ids.length) return '—';
+                const names = ids.map((id) => orgOptions.find((o) => o.value === id)?.label ?? `#${id}`);
+                return names.join(', ');
+              },
+            },
+            {
               title: '',
               render: (_, r) => (
                 <Space>
@@ -104,11 +172,15 @@ export function UsersPage() {
                     onClick={() => {
                       setEditing(r);
                       form.setFieldsValue({
-                        ...r,
+                        fullName: r.fullName,
+                        phone: r.phone,
+                        email: r.email,
                         accountType:
                           r.accountType === undefined || r.accountType === null
                             ? undefined
                             : Number(r.accountType),
+                        organizationIdList: parseMaDvToIds(r.organizationIds),
+                        newPassword: undefined,
                       });
                       setOpen(true);
                     }}
@@ -138,7 +210,14 @@ export function UsersPage() {
               <Form.Item name="username" label="Tên đăng nhập" rules={[{ required: true }]}>
                 <Input />
               </Form.Item>
-              <Form.Item name="password" label="Mật khẩu" rules={[{ required: true }]}>
+              <Form.Item
+                name="password"
+                label="Mật khẩu"
+                rules={[
+                  { required: true, message: 'Nhập mật khẩu' },
+                  { min: 6, message: 'Mật khẩu phải có ít nhất 6 ký tự' },
+                ]}
+              >
                 <Input.Password />
               </Form.Item>
             </>
@@ -158,12 +237,34 @@ export function UsersPage() {
               optionFilterProp="label"
             />
           </Form.Item>
-          <Form.Item name="organizationIds" label="Mã đơn vị (MaDV)">
-            <Input placeholder="VD: 1 hoặc 1;2" />
+          <Form.Item name="organizationIdList" label="Khoa/phòng (đơn vị)">
+            <Select
+              mode="multiple"
+              allowClear
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn khoa/phòng"
+              options={orgOptions}
+              loading={orgsQuery.isLoading}
+            />
           </Form.Item>
           {editing && (
-            <Form.Item name="newPassword" label="Mật khẩu mới">
-              <Input.Password />
+            <Form.Item
+              name="newPassword"
+              label="Mật khẩu mới"
+              rules={[
+                {
+                  validator: async (_, value) => {
+                    const v = typeof value === 'string' ? value.trim() : '';
+                    if (!v) return;
+                    if (v.length < 6) {
+                      throw new Error('Mật khẩu mới phải có ít nhất 6 ký tự');
+                    }
+                  },
+                },
+              ]}
+            >
+              <Input.Password placeholder="Để trống nếu không đổi" />
             </Form.Item>
           )}
         </Form>

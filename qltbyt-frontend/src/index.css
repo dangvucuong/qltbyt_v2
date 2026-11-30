@@ -19,6 +19,40 @@ body {
   background: linear-gradient(180deg, #f4f8fc 0%, #eef3f8 100%);
 }
 
+.device-print-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 120px);
+  min-height: 520px;
+}
+
+.device-print-page .ant-typography {
+  margin-bottom: 0;
+}
+
+.device-print-frame {
+  flex: 1;
+  min-height: 0;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+
+.device-print-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.device-print-state {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .app-page-inner {
   width: 100%;
   max-width: none;
@@ -287,12 +321,61 @@ body {
   border: 1px solid #e2e8f0;
 }
 
+/* Chi tiết thiết bị: tránh cắt chữ giữa từ trên tablet / Surface Pro */
+.device-detail-descriptions .ant-descriptions-view > table {
+  table-layout: auto !important;
+  width: 100%;
+}
+
+.device-detail-descriptions .ant-descriptions-item-label,
+.device-detail-descriptions .ant-descriptions-item-content {
+  word-break: normal !important;
+  overflow-wrap: break-word;
+  white-space: normal;
+  vertical-align: top;
+}
+
+.device-detail-descriptions .ant-descriptions-item-label {
+  width: 1%;
+  white-space: nowrap;
+  min-width: 7.5rem;
+  max-width: 11rem;
+}
+
+.device-detail-descriptions .ant-descriptions-item-content {
+  min-width: 0;
+}
+
+.device-detail-nowrap {
+  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
+}
+
+@media (max-width: 991px) {
+  .device-detail-descriptions .ant-descriptions-item-label {
+    white-space: normal;
+    max-width: 9rem;
+  }
+
+  .app-shell-content {
+    padding: 16px 16px 24px;
+  }
+}
+
 @media (max-width: 768px) {
   .app-shell-content {
     padding: 12px 14px 20px;
   }
   .app-header-bar {
     padding: 0 14px !important;
+  }
+
+  .device-detail-descriptions .ant-descriptions-item-label {
+    white-space: normal;
+    width: 36%;
+    max-width: none;
+    min-width: 0;
   }
 }
 

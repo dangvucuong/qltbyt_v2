@@ -6,6 +6,7 @@ import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
 import { DeviceListPage } from '@/pages/devices/DeviceListPage';
 import { DeviceDetailPage } from '@/pages/devices/DeviceDetailPage';
+import { DevicePrintPage } from '@/pages/devices/DevicePrintPage';
 import { DeviceFormPage } from '@/pages/devices/DeviceFormPage';
 import { EventListPage } from '@/pages/events/EventListPage';
 import { UsersPage } from '@/pages/admin/UsersPage';
@@ -38,6 +39,7 @@ export function App() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/devices" element={<DeviceListPage />} />
             <Route path="/devices/new" element={<DeviceFormPage />} />
+            <Route path="/devices/:id/print/:kind" element={<DevicePrintPage />} />
             <Route path="/devices/:id" element={<DeviceDetailPage />} />
             <Route path="/devices/:id/edit" element={<DeviceFormPage />} />
             <Route path="/events" element={<EventListPage />} />

@@ -22,6 +22,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { useAuthStore } from '@/store/authStore';
 import type { ApiResponse, OrganizationItem, PagedResult } from '@/types/api';
 import type { KiemkeAssetRow } from '@/types/phase3';
+import { toOrgSelectOptions } from '@/utils/organizationOptions';
 
 const PAGE_SIZE_OPTIONS = ['10', '20', '50', '100'];
 const DEFAULT_PAGE_SIZE = 10;
@@ -109,7 +110,7 @@ export function KiemkeAssetPage() {
   });
 
   const orgOptions = useMemo(
-    () => (orgsQuery.data ?? []).map((o) => ({ value: o.id, label: o.name })),
+    () => toOrgSelectOptions(orgsQuery.data),
     [orgsQuery.data],
   );
 

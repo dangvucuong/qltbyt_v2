@@ -311,6 +311,8 @@ public partial class ReportService : IReportService
 
     public async Task<string?> GetDeviceHandoverPrintHtmlAsync(int deviceId)
     {
+        // viewrp type=1: không có form. Mục 1 lấy từ thiết bị.
+        // Mục "Nội dung bàn giao" và chữ ký để trống, viết tay.
         var model = await BuildPrintModelAsync(deviceId);
         return model is null ? null : DevicePrintTemplates.BuildHandoverMinutes(model);
     }
@@ -320,23 +322,12 @@ public partial class ReportService : IReportService
         var model = await BuildPrintModelAsync(deviceId);
         if (model is null) return null;
 
-        var resolved = await _context.DeviceEvents.AsNoTracking()
-            .Where(e => e.DeviceId == deviceId && e.StatusId == 2)
-            .OrderByDescending(e => e.EventDateTime)
-            .ThenByDescending(e => e.Id)
-            .FirstOrDefaultAsync();
-        if (resolved is not null)
-        {
-            model.ProcessType = "Đã xử lý";
-            model.ProcessContent = resolved.Content;
-            model.ProcessDateTime = resolved.EventDateTime?.ToString("dd/MM/yyyy HH:mm");
-            model.ProcessAccount = resolved.AccountUsername;
-        }
-        else
-        {
-            model.ProcessType = "Đã xử lý";
-        }
-
+        // viewrp type=2: không có form nào gán Session("rp").
+        // Mục 1 lấy từ thiết bị. Mục 2 để trống để viết tay, riêng loại xử lý cố định "Đã xử lý".
+        model.ProcessType = "Đã xử lý";
+        model.ProcessContent = null;
+        model.ProcessDateTime = null;
+        model.ProcessAccount = null;
         return DevicePrintTemplates.BuildAcceptanceSlip(model);
     }
 

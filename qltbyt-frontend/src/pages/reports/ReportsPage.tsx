@@ -14,6 +14,7 @@ import type { DeviceReportRow, DeviceReportSummary } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { BaocaoStatisticsTab } from '@/pages/reports/BaocaoStatisticsTab';
+import { toOrgSelectOptions } from '@/utils/organizationOptions';
 
 async function downloadFile(path: string, filename: string) {
   const res = await axiosClient.get(path, { responseType: 'blob' });
@@ -93,10 +94,12 @@ function ReportGridTab() {
         />
         <Select
           allowClear
+          showSearch
+          optionFilterProp="label"
           placeholder="Đơn vị"
-          style={{ width: 180 }}
+          style={{ width: 220 }}
           value={organizationId ? Number(organizationId) : undefined}
-          options={(orgs.data ?? []).map((o) => ({ value: o.id, label: o.name }))}
+          options={toOrgSelectOptions(orgs.data)}
           onChange={(v) => {
             const next = new URLSearchParams(params);
             if (v) next.set('organizationId', String(v));

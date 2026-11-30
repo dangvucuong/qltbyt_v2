@@ -9,7 +9,7 @@ namespace QLTBYT.API.Services;
 
 public interface IEmailNotificationService
 {
-    Task SendAsync(string toEmail, string subject, string body);
+    Task SendAsync(string toEmail, string subject, string body, bool isHtml = false);
 }
 
 public class MailKitEmailNotificationService : IEmailNotificationService
@@ -25,7 +25,7 @@ public class MailKitEmailNotificationService : IEmailNotificationService
         _logger = logger;
     }
 
-    public async Task SendAsync(string toEmail, string subject, string body)
+    public async Task SendAsync(string toEmail, string subject, string body, bool isHtml = false)
     {
         if (!_settings.Enabled)
         {
@@ -38,17 +38,17 @@ public class MailKitEmailNotificationService : IEmailNotificationService
             return;
         }
 
-        var message = new MimeMessage();
-        message.From.Add(new MailboxAddress(
-            _settings.FromDisplayName ?? "QLTBYT",
-            _settings.From ?? _settings.User ?? "noreply@qltbyt.local"));
-        message.To.Add(MailboxAddress.Parse(toEmail.Trim()));
-        message.Subject = subject;
-        message.Body = new TextPart("plain") { Text = body };
-
-        using var client = new SmtpClient();
         try
         {
+            var message = new MimeMessage();
+            message.From.Add(new MailboxAddress(
+                _settings.FromDisplayName ?? "QLTBYT",
+                _settings.From ?? _settings.User ?? "noreply@qltbyt.local"));
+            message.To.Add(MailboxAddress.Parse(toEmail.Trim()));
+            message.Subject = subject;
+            message.Body = new TextPart(isHtml ? "html" : "plain") { Text = body };
+
+            using var client = new SmtpClient();
             await client.ConnectAsync(_settings.Host, _settings.Port,
                 _settings.UseSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto);
             if (!string.IsNullOrWhiteSpace(_settings.User))

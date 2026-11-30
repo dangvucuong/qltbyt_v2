@@ -1,5 +1,6 @@
 import { Form, Input, Modal, Select } from 'antd';
 import type { OrganizationItem } from '@/types/api';
+import { toOrgSelectOptions } from '@/utils/organizationOptions';
 
 export interface TransferDeviceFormValues {
   toOrganizationId: number;
@@ -40,10 +41,7 @@ export function TransferDeviceModal({ open, organizations, loading, onClose, onS
           <Select
             showSearch
             optionFilterProp="label"
-            options={organizations.map((o) => ({
-              value: o.id,
-              label: o.name ?? String(o.id),
-            }))}
+            options={toOrgSelectOptions(organizations)}
           />
         </Form.Item>
         <Form.Item name="handoverOrganizationId" label="Đơn vị bàn giao (nếu có)">
@@ -51,10 +49,7 @@ export function TransferDeviceModal({ open, organizations, loading, onClose, onS
             allowClear
             showSearch
             optionFilterProp="label"
-            options={organizations.map((o) => ({
-              value: o.id,
-              label: o.name ?? String(o.id),
-            }))}
+            options={toOrgSelectOptions(organizations)}
           />
         </Form.Item>
         <Form.Item name="note" label="Ghi chú">

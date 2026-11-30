@@ -14,6 +14,7 @@ import type {
 import type { BiddingPackageItem } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
 import { useAuthStore } from '@/store/authStore';
+import { toOrgSelectOptions } from '@/utils/organizationOptions';
 
 function statusTagColor(name?: string) {
   if (!name) return 'default';
@@ -174,7 +175,7 @@ export function DeviceListPage() {
             optionFilterProp="label"
             style={{ width: 200 }}
             value={organizationId ? Number(organizationId) : undefined}
-            options={orgs.data?.map((o) => ({ value: o.id, label: o.name }))}
+            options={toOrgSelectOptions(orgs.data)}
             onChange={(v) => {
               const next = new URLSearchParams(params);
               next.set('page', '1');

@@ -7,4 +7,10 @@ public class EventQueryParams
     public int? StatusId { get; set; }
     public int? DeviceId { get; set; }
     public string? Search { get; set; }
+    public string? DeviceCode { get; set; }
+    public string? DeviceName { get; set; }
+    public int? TypeId { get; set; }
+    public string? Content { get; set; }
+    public DateTime? FromDate { get; set; }
+    public DateTime? ToDate { get; set; }
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Helpers;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Device;
 using QLTBYT.API.Models.DTOs.Report;
@@ -74,32 +75,42 @@ public class ReportsController : ControllerBase
 
     /// <summary>viewrp.aspx?type=0 — Phiếu ghi nhận tình trạng thiết bị (PSC / rpPhieusuachua)</summary>
     [HttpGet("devices/{id:int}/print/repair")]
-    public async Task<IActionResult> PrintRepair(int id)
+    public async Task<IActionResult> PrintRepair(int id, [FromQuery] string? format)
     {
         var html = await _reportService.GetDeviceRepairPrintHtmlAsync(id);
-        if (html is null) return NotFound();
-        return Content(html, "text/html; charset=utf-8");
+        return PrintResult(html, format, "Phieu-ghi-nhan-tinh-trang-PSC.pdf");
     }
 
     /// <summary>viewrp.aspx?type=1 — Biên bản bàn giao (BCKT / prBCKT)</summary>
     [HttpGet("devices/{id:int}/print/handover")]
-    public async Task<IActionResult> PrintHandover(int id)
+    public async Task<IActionResult> PrintHandover(int id, [FromQuery] string? format)
     {
         var html = await _reportService.GetDeviceHandoverPrintHtmlAsync(id);
-        if (html is null) return NotFound();
-        return Content(html, "text/html; charset=utf-8");
+        return PrintResult(html, format, "Bien-ban-ban-giao-BCKT.pdf");
     }
 
     /// <summary>Alias cũ — cùng biên bản bàn giao BCKT.</summary>
     [HttpGet("devices/{id:int}/print/inspection")]
-    public async Task<IActionResult> PrintInspection(int id) => await PrintHandover(id);
+    public async Task<IActionResult> PrintInspection(int id, [FromQuery] string? format) =>
+        await PrintHandover(id, format);
 
     /// <summary>viewrp.aspx?type=2 — Phiếu ghi nhận xử lý / nghiệm thu (PNT / rpPhieuNT)</summary>
     [HttpGet("devices/{id:int}/print/acceptance")]
-    public async Task<IActionResult> PrintAcceptance(int id)
+    public async Task<IActionResult> PrintAcceptance(int id, [FromQuery] string? format)
     {
         var html = await _reportService.GetDeviceAcceptancePrintHtmlAsync(id);
+        return PrintResult(html, format, "Phieu-ghi-nhan-xu-ly-PNT.pdf");
+    }
+
+    private IActionResult PrintResult(string? html, string? format, string fileName)
+    {
         if (html is null) return NotFound();
+        if (string.Equals(format, "pdf", StringComparison.OrdinalIgnoreCase))
+        {
+            var bytes = HtmlSlipPdf.Convert(html);
+            return File(bytes, "application/pdf", fileName);
+        }
+
         return Content(html, "text/html; charset=utf-8");
     }
 

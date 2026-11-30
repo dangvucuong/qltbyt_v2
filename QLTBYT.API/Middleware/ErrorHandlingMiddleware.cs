@@ -6,6 +6,11 @@ namespace QLTBYT.API.Middleware;
 
 public class ErrorHandlingMiddleware
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
     private readonly RequestDelegate _next;
     private readonly ILogger<ErrorHandlingMiddleware> _logger;
 
@@ -31,8 +36,16 @@ public class ErrorHandlingMiddleware
 
             context.Response.StatusCode = (int)HttpStatusCode.InternalServerError;
             context.Response.ContentType = "application/json";
-            var payload = ApiResponse<object>.CreateFail("Lỗi hệ thống. Vui lòng thử lại.");
-            await context.Response.WriteAsync(JsonSerializer.Serialize(payload));
+
+            var message = "Lỗi hệ thống. Vui lòng thử lại.";
+            if (ex.Message.Contains("truncated", StringComparison.OrdinalIgnoreCase)
+                || (ex.InnerException?.Message.Contains("truncated", StringComparison.OrdinalIgnoreCase) ?? false))
+            {
+                message = "Dữ liệu vượt quá độ dài cột database (thường Taikhoan.Matkhau). Chạy scripts/patch_matkhau_bcrypt.sql trên SQL Server.";
+            }
+
+            var payload = ApiResponse<object>.CreateFail(message);
+            await context.Response.WriteAsync(JsonSerializer.Serialize(payload, JsonOptions));
         }
     }
 }

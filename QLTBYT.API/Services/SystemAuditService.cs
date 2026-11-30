@@ -15,22 +15,45 @@ public interface ISystemAuditService
 public class SystemAuditService : ISystemAuditService
 {
     private readonly AppDbContext _context;
+    private readonly ILogger<SystemAuditService> _logger;
 
-    public SystemAuditService(AppDbContext context)
+    public SystemAuditService(AppDbContext context, ILogger<SystemAuditService> logger)
     {
         _context = context;
+        _logger = logger;
     }
 
     public async Task WriteAsync(int? userId, string content, int? deviceId = null)
     {
-        _context.SystemAuditLogs.Add(new SystemAuditLog
+        try
         {
-            UserId = userId,
-            Content = content,
-            Timestamp = DateTime.Now,
-            DeviceId = deviceId
-        });
-        await _context.SaveChangesAsync();
+            _context.SystemAuditLogs.Add(new SystemAuditLog
+            {
+                UserId = userId,
+                Content = content,
+                Timestamp = DateTime.Now,
+                DeviceId = deviceId
+            });
+            await _context.SaveChangesAsync();
+        }
+        catch (Exception ex)
+        {
+            // Không làm hỏng thao tác nghiệp vụ (tạo/sửa TK) nếu LogHethong lỗi schema/quyền trên server.
+            _logger.LogWarning(ex, "Ghi LogHethong thất bại (bỏ qua): {Content}", content);
+            try
+            {
+                foreach (var entry in _context.ChangeTracker.Entries<SystemAuditLog>()
+                             .Where(e => e.State == EntityState.Added || e.State == EntityState.Modified)
+                             .ToList())
+                {
+                    entry.State = EntityState.Detached;
+                }
+            }
+            catch
+            {
+                // ignore cleanup
+            }
+        }
     }
 
     public async Task<PagedResult<SystemAuditLogDto>> GetLogsAsync(SystemAuditQueryParams query)

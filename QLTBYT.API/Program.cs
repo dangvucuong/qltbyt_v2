@@ -212,7 +212,9 @@ app.MapControllers();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await LegacySchemaEnsurer.EnsureMatkhauForBcryptAsync(db);
+    var schemaLogger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger("LegacySchemaEnsurer");
+    await LegacySchemaEnsurer.EnsureMatkhauForBcryptAsync(db, schemaLogger);
 }
 
 app.Run();

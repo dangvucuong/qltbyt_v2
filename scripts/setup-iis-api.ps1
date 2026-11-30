@@ -71,6 +71,16 @@ if (-not (Get-NetFirewallRule -DisplayName $ruleName -ErrorAction SilentlyContin
     New-NetFirewallRule -DisplayName $ruleName -Direction Inbound -Protocol TCP -LocalPort $Port -Action Allow | Out-Null
 }
 
+# Tắt WebDAV ở site (tránh 405 Method Not Allowed với PUT/DELETE)
+try {
+    Remove-WebConfigurationLock -PSPath "IIS:\Sites\$SiteName" -Filter "system.webServer/modules" -ErrorAction SilentlyContinue
+    Clear-WebConfiguration -PSPath "IIS:\Sites\$SiteName" -Filter "system.webServer/modules/add[@name='WebDAVModule']" -ErrorAction SilentlyContinue
+    Remove-WebHandler -Name "WebDAV" -PSPath "IIS:\Sites\$SiteName" -ErrorAction SilentlyContinue
+    Write-Host "Đã gỡ WebDAV handler/module cho site (nếu có)."
+} catch {
+    Write-Host "Lưu ý: không gỡ được WebDAV qua PowerShell — kiểm tra web.config (remove WebDAVModule)."
+}
+
 Start-WebAppPool -Name $AppPoolName
 Start-Website -Name $SiteName
 
@@ -78,3 +88,4 @@ Write-Host ""
 Write-Host "OK. API IIS: http://$((Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.IPAddress -notlike '127.*' } | Select-Object -First 1).IPAddress):$Port"
 Write-Host "Kiểm tra: http://127.0.0.1:$Port/api/health"
 Write-Host "Nếu 502.5: cài ASP.NET Core 7 Hosting Bundle, xem logs\stdout*.log"
+Write-Host "Nếu PUT/DELETE = 405: copy web.config mới (tắt WebDAV) rồi iisreset / recycle pool."

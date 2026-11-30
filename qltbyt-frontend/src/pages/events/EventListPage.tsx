@@ -1,10 +1,10 @@
-import { Button, Card, Col, Form, Row, Select, Space, Table, Tag, message } from 'antd';
+import { Button, Card, Col, DatePicker, Form, Input, Row, Select, Space, Table, Tag, message } from 'antd';
 import {
   DownloadOutlined,
   TagsOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import dayjs from 'dayjs';
+import dayjs, { type Dayjs } from 'dayjs';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import axiosClient from '@/api/axiosClient';
@@ -15,6 +15,34 @@ import { LoadingCenter } from '@/components/LoadingCenter';
 import { useAuthStore } from '@/store/authStore';
 import { ResolveEventModal } from '@/components/ResolveEventModal';
 import { EventKeywordsModal } from '@/components/EventKeywordsModal';
+
+const EVENT_TYPES = [
+  { value: 1, label: 'Báo hỏng' },
+  { value: 2, label: 'Đề nghị kiểm tra' },
+  { value: 3, label: 'Yêu cầu khác' },
+  { value: 4, label: 'Chuyển giao thiết bị' },
+];
+
+type EventFilterForm = {
+  deviceCode?: string;
+  deviceName?: string;
+  typeId?: number;
+  content?: string;
+  statusId?: number;
+  eventRange?: [Dayjs, Dayjs];
+};
+
+type AppliedEventFilters = {
+  deviceCode?: string;
+  deviceName?: string;
+  typeId?: number;
+  content?: string;
+  statusId?: number;
+  fromDate?: string;
+  toDate?: string;
+};
+
+const EMPTY_FILTERS: AppliedEventFilters = {};
 
 async function downloadFile(path: string, filename: string) {
   const res = await axiosClient.get(path, { responseType: 'blob' });
@@ -35,24 +63,49 @@ export function EventListPage() {
   const [keywordsOpen, setKeywordsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
+  const [applied, setApplied] = useState<AppliedEventFilters>(EMPTY_FILTERS);
   const pageSize = 20;
 
-  const statusId = Form.useWatch('statusId', form);
-
   const eventsQuery = useQuery({
-    queryKey: ['events', statusId, page],
+    queryKey: ['events', applied, page],
     queryFn: async () => {
       const params = new URLSearchParams({
         page: String(page),
         pageSize: String(pageSize),
       });
-      if (statusId) params.set('statusId', String(statusId));
+      if (applied.deviceCode) params.set('deviceCode', applied.deviceCode);
+      if (applied.deviceName) params.set('deviceName', applied.deviceName);
+      if (applied.typeId) params.set('typeId', String(applied.typeId));
+      if (applied.content) params.set('content', applied.content);
+      if (applied.statusId) params.set('statusId', String(applied.statusId));
+      if (applied.fromDate) params.set('fromDate', applied.fromDate);
+      if (applied.toDate) params.set('toDate', applied.toDate);
       const res = await axiosClient.get<ApiResponse<PagedResult<EventListItem>>>(
         `/api/events?${params}`,
       );
       return res.data.data!;
     },
   });
+
+  const applyFilters = (values: EventFilterForm) => {
+    const range = values.eventRange;
+    setPage(1);
+    setApplied({
+      deviceCode: values.deviceCode?.trim() || undefined,
+      deviceName: values.deviceName?.trim() || undefined,
+      typeId: values.typeId,
+      content: values.content?.trim() || undefined,
+      statusId: values.statusId,
+      fromDate: range?.[0]?.format('YYYY-MM-DD'),
+      toDate: range?.[1]?.format('YYYY-MM-DD'),
+    });
+  };
+
+  const clearFilters = () => {
+    form.resetFields();
+    setPage(1);
+    setApplied(EMPTY_FILTERS);
+  };
 
   const resolveMutation = useMutation({
     mutationFn: async ({
@@ -113,16 +166,44 @@ export function EventListPage() {
         <Form
           form={form}
           layout="vertical"
-          style={{ marginBottom: 16 }}
-          onValuesChange={() => setPage(1)}
+          style={{ marginBottom: 8 }}
+          onFinish={applyFilters}
         >
-          <Row gutter={16} align="bottom">
-            <Col xs={24} sm={12} md={8} lg={6}>
+          <Row gutter={[16, 0]} align="bottom">
+            <Col xs={24} sm={12} lg={8} xl={6}>
+              <Form.Item name="deviceCode" label="Mã TB">
+                <Input allowClear placeholder="Mã hoặc ID thiết bị" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} lg={8} xl={6}>
+              <Form.Item name="deviceName" label="Tên thiết bị">
+                <Input allowClear placeholder="Tên thiết bị" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} lg={8} xl={6}>
+              <Form.Item name="typeId" label="Loại">
+                <Select allowClear placeholder="Tất cả loại" options={EVENT_TYPES} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} lg={8} xl={6}>
+              <Form.Item name="content" label="Nội dung">
+                <Input allowClear placeholder="Nội dung sự cố" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} lg={8} xl={6}>
+              <Form.Item name="eventRange" label="Thời gian">
+                <DatePicker.RangePicker
+                  format="DD/MM/YYYY"
+                  style={{ width: '100%' }}
+                  placeholder={['Từ ngày', 'Đến ngày']}
+                />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12} lg={8} xl={6}>
               <Form.Item name="statusId" label="Trạng thái">
                 <Select
                   allowClear
                   placeholder="Tất cả trạng thái"
-                  style={{ width: '100%', minWidth: 200 }}
                   options={[
                     { value: 1, label: 'Chờ xử lý' },
                     { value: 2, label: 'Đã xử lý' },
@@ -130,20 +211,17 @@ export function EventListPage() {
                 />
               </Form.Item>
             </Col>
-            <Col xs={24} sm={12} md={8}>
-              <Space>
-                <Button type="primary" onClick={() => eventsQuery.refetch()}>
-                  Áp dụng lọc
-                </Button>
-                <Button
-                  onClick={() => {
-                    form.resetFields();
-                    setPage(1);
-                  }}
-                >
-                  Xóa lọc
-                </Button>
-              </Space>
+            <Col xs={24} sm={12} lg={8} xl={6}>
+              <Form.Item>
+                <Space>
+                  <Button type="primary" htmlType="submit" loading={eventsQuery.isFetching}>
+                    Áp dụng lọc
+                  </Button>
+                  <Button htmlType="button" onClick={clearFilters}>
+                    Xóa lọc
+                  </Button>
+                </Space>
+              </Form.Item>
             </Col>
           </Row>
         </Form>

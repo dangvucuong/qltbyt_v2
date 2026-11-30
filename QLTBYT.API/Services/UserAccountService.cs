@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using QLTBYT.API.Data;
 using QLTBYT.API.Helpers;
@@ -17,6 +18,8 @@ public interface IUserAccountService
 
 public class UserAccountService : IUserAccountService
 {
+    private const int MinPasswordLength = 6;
+
     private readonly AppDbContext _context;
     private readonly ISystemAuditService _audit;
     private readonly ICurrentUserService _currentUser;
@@ -45,26 +48,32 @@ public class UserAccountService : IUserAccountService
 
     public async Task<UserListDto> CreateUserAsync(CreateUserRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+        var username = request.Username?.Trim() ?? string.Empty;
+        var password = request.Password?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
             throw new InvalidOperationException("Tên đăng nhập và mật khẩu là bắt buộc.");
 
-        var exists = await _context.UserAccounts.AnyAsync(u => u.Username == request.Username.Trim());
+        if (password.Length < MinPasswordLength)
+            throw new InvalidOperationException($"Mật khẩu phải có ít nhất {MinPasswordLength} ký tự.");
+
+        var exists = await _context.UserAccounts.AnyAsync(u => u.Username == username);
         if (exists)
             throw new InvalidOperationException("Tên đăng nhập đã tồn tại.");
 
         var entity = new UserAccount
         {
-            Username = request.Username.Trim(),
-            Password = PasswordHasher.Hash(request.Password),
+            Username = username,
+            Password = PasswordHasher.Hash(password),
             FullName = request.FullName?.Trim(),
             Phone = request.Phone?.Trim(),
             Email = request.Email?.Trim(),
             AccountType = request.AccountType,
-            OrganizationIds = request.OrganizationIds?.Trim(),
+            OrganizationIds = OrganizationScopeHelper.NormalizeOrganizationIds(request.OrganizationIds),
             Admin = request.AccountType == 0 ? 1 : 0
         };
         _context.UserAccounts.Add(entity);
-        await _context.SaveChangesAsync();
+        await SaveUserChangesAsync();
         await _audit.WriteAsync(_currentUser.UserId, $"Tạo tài khoản {entity.Username}");
         return Map(entity);
     }
@@ -87,11 +96,19 @@ public class UserAccountService : IUserAccountService
             entity.Admin = request.AccountType.Value == 0 ? 1 : 0;
         }
         if (request.OrganizationIds is not null)
-            entity.OrganizationIds = request.OrganizationIds.Trim();
-        if (!string.IsNullOrWhiteSpace(request.NewPassword))
-            entity.Password = PasswordHasher.Hash(request.NewPassword);
+            entity.OrganizationIds = OrganizationScopeHelper.NormalizeOrganizationIds(request.OrganizationIds);
 
-        await _context.SaveChangesAsync();
+        if (!string.IsNullOrWhiteSpace(request.NewPassword))
+        {
+            var newPassword = request.NewPassword.Trim();
+            if (newPassword.Length < MinPasswordLength)
+                throw new InvalidOperationException($"Mật khẩu mới phải có ít nhất {MinPasswordLength} ký tự.");
+
+            entity.Password = PasswordHasher.Hash(newPassword);
+            entity.RegId = null;
+        }
+
+        await SaveUserChangesAsync();
         await _audit.WriteAsync(_currentUser.UserId, $"Cập nhật tài khoản ID={id}");
         return Map(entity);
     }
@@ -106,9 +123,47 @@ public class UserAccountService : IUserAccountService
             return false;
 
         _context.UserAccounts.Remove(entity);
-        await _context.SaveChangesAsync();
+        await SaveUserChangesAsync();
         await _audit.WriteAsync(_currentUser.UserId, $"Xóa tài khoản ID={id}");
         return true;
+    }
+
+    private async Task SaveUserChangesAsync()
+    {
+        try
+        {
+            await _context.SaveChangesAsync();
+        }
+        catch (DbUpdateException ex) when (IsStringTruncation(ex))
+        {
+            throw new InvalidOperationException(
+                "Lưu thất bại do cột database quá ngắn (thường là Taikhoan.Matkhau). " +
+                "Chạy scripts/patch_matkhau_bcrypt.sql trên SQL Server rồi thử lại.");
+        }
+        catch (DbUpdateException ex)
+        {
+            throw new InvalidOperationException(
+                "Không lưu được tài khoản trên database. Kiểm tra kết nối SQL và quyền ghi bảng Taikhoan.",
+                ex);
+        }
+    }
+
+    private static bool IsStringTruncation(DbUpdateException ex)
+    {
+        for (Exception? e = ex; e != null; e = e.InnerException)
+        {
+            if (e is SqlException sql)
+            {
+                // 8152 = String or binary data would be truncated
+                if (sql.Number == 8152) return true;
+                if (sql.Message.Contains("truncated", StringComparison.OrdinalIgnoreCase)) return true;
+            }
+
+            if (e.Message.Contains("truncated", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
     }
 
     private static UserListDto Map(UserAccount u) => new()
@@ -123,4 +178,3 @@ public class UserAccountService : IUserAccountService
         OrganizationIds = u.OrganizationIds
     };
 }
-

@@ -8,6 +8,7 @@ import {
   Input,
   InputNumber,
   List,
+  Modal,
   Space,
   Table,
   Tabs,
@@ -19,6 +20,7 @@ import {
   FileOutlined,
   RollbackOutlined,
   SwapOutlined,
+  ToolOutlined,
   UploadOutlined,
   WarningOutlined,
   PrinterOutlined,
@@ -26,34 +28,33 @@ import {
   DownOutlined,
 } from '@ant-design/icons';
 import { useState, useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import axiosClient from '@/api/axiosClient';
-import type { ApiResponse, DeviceDetail, DeviceListItem, OrganizationItem } from '@/types/api';
+import type { ApiResponse, DeviceDetail, DeviceListItem, OrganizationItem, PagedResult } from '@/types/api';
+import type { EventListItem } from '@/types/events';
 import type { DeviceHistoryItem, DeviceSupplyItem, LegalDocumentItem } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { DeviceReportModal } from '@/components/DeviceReportModal';
+import { ResolveEventModal } from '@/components/ResolveEventModal';
 import { TransferDeviceModal } from '@/components/TransferDeviceModal';
 import { DeviceCameraCapture } from '@/components/DeviceCameraCapture';
 import { DeviceUsageLogsPanel } from '@/components/DeviceUsageLogsPanel';
 import { DeviceLifecyclePanel } from '@/components/DeviceLifecyclePanel';
 import { useAuthStore } from '@/store/authStore';
-import { openPrintHtml } from '@/utils/openPrintHtml';
 import { apiUrl } from '@/utils/apiBase';
 
-type PrintKind = 'repair' | 'handover' | 'acceptance';
-
-async function printDeviceSlip(deviceId: number, kind: PrintKind) {
-  const path =
-    kind === 'repair'
-      ? `/api/reports/devices/${deviceId}/print/repair`
-      : kind === 'handover'
-        ? `/api/reports/devices/${deviceId}/print/handover`
-        : `/api/reports/devices/${deviceId}/print/acceptance`;
-  await openPrintHtml(path);
-}
+/** Surface Pro / tablet (~1200–1400px CSS): tối đa 2 cột; màn hẹp 1 cột; desktop rộng 3 cột. */
+const DEVICE_DETAIL_DESC_COLUMNS = {
+  xs: 1,
+  sm: 1,
+  md: 2,
+  lg: 2,
+  xl: 2,
+  xxl: 3,
+} as const;
 
 function fileUrl(path?: string) {
   if (!path) return '#';
@@ -103,7 +104,11 @@ function formatMoney(raw?: string) {
 export function DeviceDetailPage() {
   const [reportOpen, setReportOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [resolveEvent, setResolveEvent] = useState<EventListItem | null>(null);
+  const [pendingEvents, setPendingEvents] = useState<EventListItem[] | null>(null);
+  const [openingResolve, setOpeningResolve] = useState(false);
   const { id } = useParams();
+  const navigate = useNavigate();
   const deviceId = Number(id);
   const queryClient = useQueryClient();
   const role = useAuthStore((s) => s.user?.role);
@@ -111,6 +116,51 @@ export function DeviceDetailPage() {
   const [qrForm] = Form.useForm();
   const [supplyForm] = Form.useForm();
   const [childForm] = Form.useForm();
+
+  const resolveMutation = useMutation({
+    mutationFn: async ({
+      id,
+      payload,
+    }: {
+      id: number;
+      payload: { resolutionContent: string; cost?: number };
+    }) => {
+      await axiosClient.put(`/api/events/${id}`, payload);
+    },
+    onSuccess: () => {
+      message.success('Cập nhật xử lý thành công');
+      setResolveEvent(null);
+      setPendingEvents(null);
+      queryClient.invalidateQueries({ queryKey: ['events'] });
+      queryClient.invalidateQueries({ queryKey: ['device', deviceId] });
+      queryClient.invalidateQueries({ queryKey: ['device-history', deviceId] });
+      queryClient.invalidateQueries({ queryKey: ['device-lifecycle', deviceId] });
+    },
+    onError: () => message.error('Xử lý thất bại'),
+  });
+
+  const openResolve = async () => {
+    setOpeningResolve(true);
+    try {
+      const res = await axiosClient.get<ApiResponse<PagedResult<EventListItem>>>(
+        `/api/events?deviceId=${deviceId}&statusId=1&page=1&pageSize=100`,
+      );
+      const items = res.data.data?.items ?? [];
+      if (items.length === 0) {
+        message.info('Thiết bị này không có sự cố đang chờ xử lý');
+        return;
+      }
+      if (items.length === 1) {
+        setResolveEvent(items[0]);
+        return;
+      }
+      setPendingEvents(items);
+    } catch {
+      message.error('Không tải được sự cố của thiết bị');
+    } finally {
+      setOpeningResolve(false);
+    }
+  };
 
   const deviceQuery = useQuery({
     queryKey: ['device', deviceId],
@@ -360,7 +410,7 @@ export function DeviceDetailPage() {
           { title: d.deviceCode || String(d.id) },
         ]}
         extra={
-          <Space>
+          <Space wrap>
             <Link to="/devices">
               <Button icon={<RollbackOutlined />}>Quay lại</Button>
             </Link>
@@ -389,12 +439,8 @@ export function DeviceDetailPage() {
                       icon: <PrinterOutlined />,
                     },
                   ],
-                  onClick: async ({ key }) => {
-                    try {
-                      await printDeviceSlip(deviceId, key as PrintKind);
-                    } catch {
-                      message.error('Không mở được phiếu in');
-                    }
+                  onClick: ({ key }) => {
+                    navigate(`/devices/${deviceId}/print/${key}`);
                   },
                 }}
               >
@@ -406,6 +452,11 @@ export function DeviceDetailPage() {
             <Button icon={<WarningOutlined />} onClick={() => setReportOpen(true)}>
               Báo sự cố
             </Button>
+            {canMaintain && (
+              <Button icon={<ToolOutlined />} loading={openingResolve} onClick={openResolve}>
+                Xử lý sự cố
+              </Button>
+            )}
             <Link to={`/devices/${deviceId}/edit`}>
               <Button type="primary" icon={<EditOutlined />}>Chỉnh sửa</Button>
             </Link>
@@ -413,7 +464,12 @@ export function DeviceDetailPage() {
         }
       />
       <Card className="app-card" title="Thông tin chung">
-        <Descriptions bordered column={{ xs: 1, sm: 2 }} size="middle">
+        <Descriptions
+          className="device-detail-descriptions"
+          bordered
+          size="middle"
+          column={DEVICE_DETAIL_DESC_COLUMNS}
+        >
           <Descriptions.Item label="ID thiết bị">{d.id}</Descriptions.Item>
           <Descriptions.Item label="Mã thiết bị (MaTB)">
             {d.deviceCode && d.deviceCode !== String(d.id) ? d.deviceCode : '— (dùng ID)'}
@@ -451,32 +507,38 @@ export function DeviceDetailPage() {
             {d.quantity != null ? d.quantity : '—'}
             {d.unit ? ` ${d.unit}` : ''}
           </Descriptions.Item>
-          <Descriptions.Item label="Đơn giá">{formatMoney(d.unitPrice)}</Descriptions.Item>
+          <Descriptions.Item label="Đơn giá">
+            <span className="device-detail-nowrap">{formatMoney(d.unitPrice)}</span>
+          </Descriptions.Item>
           <Descriptions.Item label="Thành tiền / nguyên giá">
-            {formatMoney(d.totalAmount)}
+            <span className="device-detail-nowrap">{formatMoney(d.totalAmount)}</span>
           </Descriptions.Item>
           <Descriptions.Item label="Ngày tiếp nhận">
-            {d.receivedDate ? dayjs(d.receivedDate).format('DD/MM/YYYY') : '—'}
+            <span className="device-detail-nowrap">
+              {d.receivedDate ? dayjs(d.receivedDate).format('DD/MM/YYYY') : '—'}
+            </span>
           </Descriptions.Item>
           <Descriptions.Item label="Đưa vào sử dụng">
-            {formatMarker(d.putIntoUseMarker)}
+            <span className="device-detail-nowrap">{formatMarker(d.putIntoUseMarker)}</span>
           </Descriptions.Item>
           <Descriptions.Item label="Mốc bảo hành">
-            {formatMarker(d.warrantyDueMarker)}
+            <span className="device-detail-nowrap">{formatMarker(d.warrantyDueMarker)}</span>
           </Descriptions.Item>
           <Descriptions.Item label="Mốc bảo trì">
-            {formatMarker(d.maintenanceDueMarker)}
+            <span className="device-detail-nowrap">{formatMarker(d.maintenanceDueMarker)}</span>
           </Descriptions.Item>
           <Descriptions.Item label="Mốc hiệu chuẩn">
-            {formatMarker(d.calibrationDueMarker)}
+            <span className="device-detail-nowrap">{formatMarker(d.calibrationDueMarker)}</span>
           </Descriptions.Item>
           <Descriptions.Item label="Mốc kiểm định">
-            {formatMarker(d.inspectionDueMarker)}
+            <span className="device-detail-nowrap">{formatMarker(d.inspectionDueMarker)}</span>
           </Descriptions.Item>
           <Descriptions.Item label="Hạn kiểm định">
-            {d.inspectionExpiryDate
-              ? dayjs(d.inspectionExpiryDate).format('DD/MM/YYYY')
-              : '—'}
+            <span className="device-detail-nowrap">
+              {d.inspectionExpiryDate
+                ? dayjs(d.inspectionExpiryDate).format('DD/MM/YYYY')
+                : '—'}
+            </span>
           </Descriptions.Item>
           <Descriptions.Item label="Thiết bị chính">{d.parentDeviceCode || '—'}</Descriptions.Item>
           <Descriptions.Item label="Ghi chú" span={2}>{d.note || '—'}</Descriptions.Item>
@@ -672,7 +734,12 @@ export function DeviceDetailPage() {
                 </Empty>
               ) : (
                 <>
-                  <Descriptions bordered column={{ xs: 1, sm: 2 }} size="small">
+                  <Descriptions
+                    className="device-detail-descriptions"
+                    bordered
+                    size="small"
+                    column={DEVICE_DETAIL_DESC_COLUMNS}
+                  >
                     <Descriptions.Item label="Giấy kiểm định">
                       {legalQuery.data.inspectionCertificate || '—'}
                     </Descriptions.Item>
@@ -683,9 +750,11 @@ export function DeviceDetailPage() {
                       {legalQuery.data.circulationPermit || '—'}
                     </Descriptions.Item>
                     <Descriptions.Item label="Giá có VAT">
-                      {legalQuery.data.priceWithVat != null
-                        ? Number(legalQuery.data.priceWithVat).toLocaleString('vi-VN')
-                        : '—'}
+                      <span className="device-detail-nowrap">
+                        {legalQuery.data.priceWithVat != null
+                          ? Number(legalQuery.data.priceWithVat).toLocaleString('vi-VN')
+                          : '—'}
+                      </span>
                     </Descriptions.Item>
                     <Descriptions.Item label="Thông tin gói thầu" span={2}>
                       {legalQuery.data.biddingInfo || '—'}
@@ -831,6 +900,56 @@ export function DeviceDetailPage() {
         open={reportOpen}
         deviceId={deviceId}
         onClose={() => setReportOpen(false)}
+      />
+      <Modal
+        title="Sự cố đang chờ xử lý"
+        open={pendingEvents !== null}
+        onCancel={() => setPendingEvents(null)}
+        footer={null}
+        destroyOnClose
+        width={720}
+      >
+        <Table
+          size="small"
+          rowKey="id"
+          dataSource={pendingEvents ?? []}
+          pagination={false}
+          columns={[
+            {
+              title: 'Thời gian',
+              width: 150,
+              render: (_, row) =>
+                row.eventDateTime ? dayjs(row.eventDateTime).format('DD/MM/YYYY HH:mm') : '—',
+            },
+            { title: 'Nội dung', dataIndex: 'content', ellipsis: true },
+            {
+              title: '',
+              width: 90,
+              render: (_, row) => (
+                <Button
+                  size="small"
+                  type="link"
+                  onClick={() => {
+                    setPendingEvents(null);
+                    setResolveEvent(row);
+                  }}
+                >
+                  Xử lý
+                </Button>
+              ),
+            },
+          ]}
+        />
+      </Modal>
+      <ResolveEventModal
+        open={resolveEvent !== null}
+        event={resolveEvent}
+        loading={resolveMutation.isPending}
+        onClose={() => setResolveEvent(null)}
+        onSubmit={(payload) => {
+          if (!resolveEvent) return;
+          resolveMutation.mutate({ id: resolveEvent.id, payload });
+        }}
       />
       <TransferDeviceModal
         open={transferOpen}

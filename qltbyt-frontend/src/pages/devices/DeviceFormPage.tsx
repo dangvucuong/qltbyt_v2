@@ -23,6 +23,7 @@ import type { BiddingPackageItem } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { apiUrl } from '@/utils/apiBase';
+import { toOrgSelectOptions } from '@/utils/organizationOptions';
 
 function maintenanceContractUrl(deviceId: number, fileName?: string) {
   if (!fileName?.trim()) return undefined;
@@ -266,7 +267,7 @@ export function DeviceFormPage() {
   if (isEdit && deviceQuery.isLoading) return <LoadingCenter />;
 
   const title = isEdit ? 'Chỉnh sửa thiết bị' : 'Thêm thiết bị mới';
-  const orgOptions = (orgs.data ?? []).map((o) => ({ value: o.id, label: o.name }));
+  const orgOptions = toOrgSelectOptions(orgs.data);
   const biddingOptions = (bidding.data ?? []).map((b) => ({
     value: b.packageCode || String(b.id),
     label: `${b.packageCode || b.id}${b.name ? ` — ${b.name}` : ''}`,

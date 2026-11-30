@@ -49,6 +49,8 @@ public class UsersController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    // POST fallback: IIS + WebDAV hay trả 405 cho PUT
+    [HttpPost("{id:int}/update")]
     public async Task<ActionResult<ApiResponse<UserListDto>>> UpdateUser(int id, [FromBody] UpdateUserRequest request)
     {
         try
@@ -65,6 +67,7 @@ public class UsersController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [HttpPost("{id:int}/delete")]
     public async Task<ActionResult<ApiResponse<object>>> DeleteUser(int id)
     {
         try

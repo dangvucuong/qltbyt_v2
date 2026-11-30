@@ -91,6 +91,7 @@ GET http://127.0.0.1:8016/api/health/database
 
 - 502.5 → chưa cài Hosting Bundle hoặc lỗi startup → xem `logs\stdout*.log`, Event Viewer.
 - 401 trên API nghiệp vụ là bình thường khi chưa gửi JWT.
+- **405 Method Not Allowed** trên `PUT`/`DELETE` → IIS WebDAV đang chặn. Đảm bảo `web.config` có `<remove name="WebDAVModule" />` / `<remove name="WebDAV" />`, rồi **Recycle** App Pool. (FE tài khoản dùng `POST /api/users/{id}/update` để tránh PUT.)
 
 ---
 

@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { Card, Col, Row, Statistic, Table } from 'antd';
 import {
   AlertOutlined,
@@ -20,8 +21,7 @@ import axiosClient from '@/api/axiosClient';
 import type { ApiResponse, DashboardSummary } from '@/types/api';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
-
-const CHART_COLORS = ['#1D7ABF', '#2698D4', '#059669', '#d97706', '#003366', '#dc2626'];
+import { MEASURE_COLORS, colorsForLabels } from '@/utils/chartColors';
 
 export function DashboardPage() {
   const { data, isLoading } = useQuery({
@@ -34,11 +34,23 @@ export function DashboardPage() {
     },
   });
 
+  const summary = data;
+  const statusRows = summary?.byStatus ?? [];
+  const typeRows = summary?.byType ?? [];
+  const statusKey = statusRows.map((row) => row.label).join('\u0001');
+  const typeKey = typeRows.map((row) => row.label).join('\u0001');
+  const statusColors = useMemo(
+    () => colorsForLabels(statusKey ? statusKey.split('\u0001') : [], true),
+    [statusKey],
+  );
+  const typeColors = useMemo(
+    () => colorsForLabels(typeKey ? typeKey.split('\u0001') : []),
+    [typeKey],
+  );
+
   if (isLoading) {
     return <LoadingCenter />;
   }
-
-  const summary = data;
 
   return (
     <div>
@@ -72,7 +84,7 @@ export function DashboardPage() {
             <ResponsiveContainer width="100%" height={340}>
               <PieChart margin={{ top: 8, right: 8, left: 8, bottom: 8 }}>
                 <Pie
-                  data={summary?.byStatus ?? []}
+                  data={statusRows}
                   dataKey="value"
                   nameKey="label"
                   outerRadius={100}
@@ -83,8 +95,8 @@ export function DashboardPage() {
                     percent != null && percent >= 0.08 ? String(value) : ''
                   }
                 >
-                  {(summary?.byStatus ?? []).map((_, i) => (
-                    <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                  {statusRows.map((row, i) => (
+                    <Cell key={`${row.label}-${i}`} fill={statusColors[i]} />
                   ))}
                 </Pie>
                 <Tooltip
@@ -98,7 +110,7 @@ export function DashboardPage() {
                   verticalAlign="bottom"
                   wrapperStyle={{ paddingTop: 12, fontSize: 12 }}
                   formatter={(value) => {
-                    const row = (summary?.byStatus ?? []).find((x) => x.label === value);
+                    const row = statusRows.find((x) => x.label === value);
                     return row ? `${value}: ${row.value}` : value;
                   }}
                 />
@@ -109,10 +121,7 @@ export function DashboardPage() {
         <Col xs={24} lg={12}>
           <Card className="app-card" title="Theo loại thiết bị">
             <ResponsiveContainer width="100%" height={340}>
-              <BarChart
-                data={summary?.byType ?? []}
-                margin={{ top: 8, right: 8, left: 0, bottom: 72 }}
-              >
+              <BarChart data={typeRows} margin={{ top: 8, right: 8, left: 0, bottom: 72 }}>
                 <XAxis
                   dataKey="label"
                   interval={0}
@@ -120,13 +129,15 @@ export function DashboardPage() {
                   textAnchor="end"
                   height={80}
                   tick={{ fontSize: 11 }}
-                  tickFormatter={(v: string) =>
-                    v && v.length > 18 ? `${v.slice(0, 16)}…` : v
-                  }
+                  tickFormatter={(v: string) => (v && v.length > 18 ? `${v.slice(0, 16)}…` : v)}
                 />
                 <YAxis allowDecimals={false} width={44} />
                 <Tooltip />
-                <Bar dataKey="value" fill="#1D7ABF" radius={[6, 6, 0, 0]} name="Số lượng" />
+                <Bar dataKey="value" name="Số lượng" minPointSize={8} radius={[6, 6, 0, 0]}>
+                  {typeRows.map((row, i) => (
+                    <Cell key={`${row.label}-${i}`} fill={typeColors[i]} />
+                  ))}
+                </Bar>
               </BarChart>
             </ResponsiveContainer>
           </Card>
@@ -162,8 +173,8 @@ export function DashboardPage() {
                   }
                 />
                 <Legend />
-                <Bar yAxisId="count" dataKey="deviceCount" name="Số thiết bị" fill="#1D7ABF" radius={[4, 4, 0, 0]} />
-                <Bar yAxisId="value" dataKey="totalAssetValue" name="Giá trị" fill="#0284c7" radius={[4, 4, 0, 0]} />
+                <Bar yAxisId="count" dataKey="deviceCount" name="Số thiết bị" fill={MEASURE_COLORS.count} radius={[4, 4, 0, 0]} />
+                <Bar yAxisId="value" dataKey="totalAssetValue" name="Giá trị" fill={MEASURE_COLORS.value} radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </Card>

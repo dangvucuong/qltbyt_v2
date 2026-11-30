@@ -18,27 +18,39 @@ public class AuthService : IAuthService
 
     public async Task<LoginResponse?> LoginAsync(LoginRequest request)
     {
-        if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
+        var username = request.Username?.Trim();
+        var password = request.Password ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrEmpty(password))
         {
             return null;
         }
 
         var user = await _context.UserAccounts
-            .FirstOrDefaultAsync(u => u.Username == request.Username);
+            .FirstOrDefaultAsync(u => u.Username == username);
 
         if (user is null || string.IsNullOrEmpty(user.Password))
         {
             return null;
         }
 
-        if (!PasswordHasher.Verify(request.Password, user.Password))
+        if (!PasswordHasher.Verify(password, user.Password))
         {
             return null;
         }
 
+        // Nâng cấp plain-text / hash hỏng → BCrypt sau lần đăng nhập thành công.
         if (!PasswordHasher.IsBcryptHash(user.Password))
         {
-            user.Password = PasswordHasher.Hash(request.Password);
+            user.Password = PasswordHasher.Hash(password.Trim());
+            await _context.SaveChangesAsync();
+        }
+
+        // Chuẩn hóa MaDV (dấu phẩy → chấm phẩy) khi đăng nhập.
+        var normalizedMaDv = OrganizationScopeHelper.NormalizeOrganizationIds(user.OrganizationIds);
+        if (!string.Equals(user.OrganizationIds, normalizedMaDv, StringComparison.Ordinal))
+        {
+            user.OrganizationIds = normalizedMaDv;
             await _context.SaveChangesAsync();
         }
 
@@ -57,12 +69,18 @@ public class AuthService : IAuthService
             return false;
         }
 
-        if (!PasswordHasher.Verify(request.CurrentPassword, user.Password))
+        if (!PasswordHasher.Verify(request.CurrentPassword ?? string.Empty, user.Password))
         {
             return false;
         }
 
-        user.Password = PasswordHasher.Hash(request.NewPassword);
+        var newPassword = (request.NewPassword ?? string.Empty).Trim();
+        if (string.IsNullOrEmpty(newPassword))
+        {
+            return false;
+        }
+
+        user.Password = PasswordHasher.Hash(newPassword);
         user.RegId = null;
         await _context.SaveChangesAsync();
         return true;
@@ -90,7 +108,7 @@ public class AuthService : IAuthService
 
     public async Task<bool> ResetPasswordAsync(ResetPasswordRequest request)
     {
-        var user = await _context.UserAccounts.FirstOrDefaultAsync(u => u.Username == request.Username);
+        var user = await _context.UserAccounts.FirstOrDefaultAsync(u => u.Username == request.Username.Trim());
         if (user is null || string.IsNullOrWhiteSpace(user.RegId))
         {
             return false;
@@ -111,7 +129,7 @@ public class AuthService : IAuthService
             return false;
         }
 
-        user.Password = PasswordHasher.Hash(request.NewPassword);
+        user.Password = PasswordHasher.Hash(request.NewPassword.Trim());
         user.RegId = null;
         await _context.SaveChangesAsync();
         return true;

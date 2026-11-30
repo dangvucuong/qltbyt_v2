@@ -51,6 +51,43 @@ public class DeviceEventService : IDeviceEventService
         if (query.DeviceId.HasValue)
             queryable = queryable.Where(e => e.DeviceId == query.DeviceId.Value);
 
+        if (!string.IsNullOrWhiteSpace(query.DeviceCode))
+        {
+            var code = query.DeviceCode.Trim();
+            var codeId = int.TryParse(code, out var parsedCodeId) ? parsedCodeId : (int?)null;
+            queryable = queryable.Where(e =>
+                (codeId.HasValue && e.DeviceId == codeId.Value) ||
+                (e.Device != null && e.Device.DeviceCode != null && e.Device.DeviceCode.Contains(code)));
+        }
+
+        if (!string.IsNullOrWhiteSpace(query.DeviceName))
+        {
+            var name = query.DeviceName.Trim();
+            queryable = queryable.Where(e =>
+                e.Device != null && e.Device.Name != null && e.Device.Name.Contains(name));
+        }
+
+        if (query.TypeId.HasValue)
+            queryable = queryable.Where(e => e.TypeId == query.TypeId.Value);
+
+        if (!string.IsNullOrWhiteSpace(query.Content))
+        {
+            var content = query.Content.Trim();
+            queryable = queryable.Where(e => e.Content != null && e.Content.Contains(content));
+        }
+
+        if (query.FromDate.HasValue)
+        {
+            var from = query.FromDate.Value.Date;
+            queryable = queryable.Where(e => e.EventDateTime >= from);
+        }
+
+        if (query.ToDate.HasValue)
+        {
+            var toExclusive = query.ToDate.Value.Date.AddDays(1);
+            queryable = queryable.Where(e => e.EventDateTime < toExclusive);
+        }
+
         if (!string.IsNullOrWhiteSpace(query.Search))
         {
             var term = query.Search.Trim();
@@ -126,10 +163,7 @@ public class DeviceEventService : IDeviceEventService
                 notifyUserIds);
         }
 
-        await _incidentAlerts.SendIncidentCreatedAsync(
-            deviceId,
-            device.DeviceCode ?? deviceId.ToString(),
-            request.Content.Trim());
+        await _incidentAlerts.SendIncidentCreatedAsync(deviceId, request.Content.Trim());
 
         entity.Device = device;
         return await MapDetailAsync(entity);
@@ -150,8 +184,8 @@ public class DeviceEventService : IDeviceEventService
 
         await _audit.WriteAsync(_currentUser.UserId, $"X\u1eed l\u00fd s\u1ef1 c\u1ed1 ID={id}", entity.DeviceId);
 
-        var code = entity.Device?.DeviceCode ?? entity.DeviceId?.ToString() ?? "";
-        await _incidentAlerts.SendIncidentResolvedAsync(id, code);
+        if (entity.DeviceId.HasValue)
+            await _incidentAlerts.SendIncidentResolvedAsync(entity.DeviceId.Value, request.ResolutionContent.Trim());
 
         return await MapDetailAsync(entity);
     }

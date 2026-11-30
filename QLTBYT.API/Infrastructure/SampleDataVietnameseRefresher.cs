@@ -103,7 +103,14 @@ public static class SampleDataVietnameseRefresher
             .Where(u => u.Username == "admin" || u.Username == "kythuat" || u.Username == "user")
             .ToListAsync(cancellationToken);
 
-        foreach (var user in users)
+        var byName = users.ToDictionary(u => u.Username ?? string.Empty, StringComparer.OrdinalIgnoreCase);
+        var orgId = await context.Organizations.OrderBy(o => o.Id).Select(o => (int?)o.Id).FirstOrDefaultAsync(cancellationToken);
+
+        EnsureSampleUser(context, byName, "admin", "Quản trị QLTBYT", accountType: 0, admin: 1, maDv: null);
+        EnsureSampleUser(context, byName, "kythuat", "Kỹ thuật viên", accountType: 1, admin: 0, maDv: null);
+        EnsureSampleUser(context, byName, "user", "Nhân viên khoa", accountType: 3, admin: 0, maDv: orgId?.ToString());
+
+        foreach (var user in byName.Values)
         {
             var username = user.Username ?? string.Empty;
             if (SampleUserFullNames.TryGetValue(username, out var fullName))
@@ -117,6 +124,34 @@ public static class SampleDataVietnameseRefresher
                 user.RegId = null;
             }
         }
+    }
+
+    private static void EnsureSampleUser(
+        AppDbContext context,
+        Dictionary<string, UserAccount> byName,
+        string username,
+        string fullName,
+        int accountType,
+        int admin,
+        string? maDv)
+    {
+        if (byName.ContainsKey(username))
+        {
+            return;
+        }
+
+        var entity = new UserAccount
+        {
+            Username = username,
+            Password = PasswordHasher.Hash("Sample@123"),
+            FullName = fullName,
+            AccountType = accountType,
+            Admin = admin,
+            OrganizationIds = maDv,
+            Email = $"{username}@demo.qltbyt.local"
+        };
+        context.UserAccounts.Add(entity);
+        byName[username] = entity;
     }
 
     private static async Task RecreateDemoDevicesAsync(AppDbContext context, CancellationToken cancellationToken)

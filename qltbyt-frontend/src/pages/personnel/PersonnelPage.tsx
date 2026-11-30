@@ -7,6 +7,7 @@ import type { ApiResponse, OrganizationItem } from '@/types/api';
 import type { PersonnelItem } from '@/types/phase2';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
+import { toOrgSelectOptions } from '@/utils/organizationOptions';
 
 export function PersonnelPage() {
   const queryClient = useQueryClient();
@@ -128,7 +129,10 @@ export function PersonnelPage() {
           <Form.Item name="organizationId" label="Đơn vị">
             <Select
               allowClear
-              options={(orgsQuery.data ?? []).map((o) => ({ value: o.id, label: o.name }))}
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn khoa/phòng"
+              options={toOrgSelectOptions(orgsQuery.data)}
             />
           </Form.Item>
           <Form.Item name="phone" label="Điện thoại">
