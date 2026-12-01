@@ -1,21 +1,26 @@
-import { Button, Card, Form, Input, message, Typography } from 'antd';
-import { Link, useNavigate } from 'react-router-dom';
+import { Alert, Button, Card, Form, Input, message, Typography } from 'antd';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
 import axios from 'axios';
 import axiosClient from '@/api/axiosClient';
 import type { ApiResponse, LoginResponse } from '@/types/api';
 import { useAuthStore } from '@/store/authStore';
-import { getApiOrigin } from '@/utils/apiBase';
+import { userMessage } from '@/utils/userMessage';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const setAuth = useAuthStore((s) => s.setAuth);
   const token = useAuthStore((s) => s.token);
 
-  if (token) {
-    navigate('/dashboard', { replace: true });
-  }
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  if (token) return <Navigate to="/dashboard" replace />;
 
   const onFinish = async (values: { username: string; password: string }) => {
+    if (submitting) return;
+    setSubmitting(true);
+    setError('');
     try {
       const res = await axiosClient.post<ApiResponse<LoginResponse>>('/api/auth/login', {
         username: values.username.trim(),
@@ -23,39 +28,19 @@ export function LoginPage() {
       });
       const body = res.data;
       if (!body.success || !body.data) {
-        message.error(body.message || 'Đăng nhập thất bại');
+        setError(userMessage(new Error(body.message), 'Không đăng nhập được. Vui lòng thử lại.'));
         return;
       }
       setAuth(body.data.token, body.data.user);
       message.success('Đăng nhập thành công');
       navigate('/dashboard');
     } catch (err: unknown) {
-      if (axios.isAxiosError(err)) {
-        if (!err.response) {
-          const api = getApiOrigin() || 'http://localhost:5149';
-          message.error(`Không kết nối API (${api}). Kiểm tra backend đang chạy và CORS.`);
-          return;
-        }
-        const apiBody = err.response.data as ApiResponse<LoginResponse> | undefined;
-        const apiMsg = apiBody?.message || apiBody?.errors?.join('; ');
-        if (err.response.status === 401) {
-          message.error(apiMsg || 'Sai tên đăng nhập hoặc mật khẩu.');
-          return;
-        }
-        if (err.response.status === 400) {
-          message.error(apiMsg || 'Dữ liệu đăng nhập không hợp lệ.');
-          return;
-        }
-        if (err.response.status === 404) {
-          message.error(
-            `Không tìm thấy API đăng nhập (${err.config?.baseURL || ''}/api/auth/login). Kiểm tra VITE_API_BASE_URL và publish lại frontend.`,
-          );
-          return;
-        }
-        message.error(apiMsg || `Lỗi máy chủ (${err.response.status}).`);
-        return;
-      }
-      message.error('Đăng nhập thất bại.');
+      const status = axios.isAxiosError(err) ? err.response?.status : undefined;
+      if (status === 401) setError('Sai tên đăng nhập hoặc mật khẩu.');
+      else if (status === 404) setError('Không tìm thấy dịch vụ đăng nhập. Hãy liên hệ quản trị viên.');
+      else setError(userMessage(err, 'Không đăng nhập được. Vui lòng kiểm tra thông tin và thử lại.'));
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -92,6 +77,7 @@ export function LoginPage() {
           <Typography.Paragraph type="secondary" style={{ marginBottom: 24 }}>
             Sử dụng tài khoản được cấp để truy cập hệ thống.
           </Typography.Paragraph>
+          {error && <Alert className="workflow-notice" type="error" showIcon message={error} />}
           <Form layout="vertical" onFinish={onFinish} size="large">
             <Form.Item
               name="username"
@@ -107,7 +93,7 @@ export function LoginPage() {
             >
               <Input.Password placeholder="Mật khẩu" autoComplete="current-password" />
             </Form.Item>
-            <Button type="primary" htmlType="submit" block style={{ height: 44 }}>
+            <Button type="primary" htmlType="submit" block loading={submitting} style={{ height: 44 }}>
               Đăng nhập
             </Button>
             <div style={{ textAlign: 'center', marginTop: 12 }}>

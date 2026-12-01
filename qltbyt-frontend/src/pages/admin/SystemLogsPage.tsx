@@ -7,6 +7,7 @@ import { Link } from 'react-router-dom';
 import axiosClient from '@/api/axiosClient';
 import type { ApiResponse, PagedResult } from '@/types/api';
 import { PageHeader } from '@/components/PageHeader';
+import { QueryFailure } from '@/components/QueryFailure';
 
 const { RangePicker } = DatePicker;
 
@@ -141,6 +142,8 @@ export function SystemLogsPage() {
       </Card>
 
       <Card className="app-card" bodyStyle={{ padding: 0 }}>
+        {logsQuery.isError ? <QueryFailure error={logsQuery.error} fallback="Không tải được nhật ký hệ thống."
+          onRetry={() => logsQuery.refetch()} loading={logsQuery.isFetching} /> : (
         <Table
           rowKey="id"
           loading={logsQuery.isLoading || logsQuery.isFetching}
@@ -191,7 +194,7 @@ export function SystemLogsPage() {
               },
             },
           ]}
-        />
+        />)}
       </Card>
     </div>
   );

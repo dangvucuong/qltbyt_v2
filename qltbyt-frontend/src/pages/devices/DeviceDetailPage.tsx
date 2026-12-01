@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Card,
   Descriptions,
@@ -9,6 +10,7 @@ import {
   InputNumber,
   List,
   Modal,
+  Segmented,
   Space,
   Table,
   Tabs,
@@ -28,7 +30,7 @@ import {
   DownOutlined,
 } from '@ant-design/icons';
 import { useState, useEffect } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import axiosClient from '@/api/axiosClient';
@@ -38,6 +40,8 @@ import type { EventListItem } from '@/types/events';
 import type { DeviceHistoryItem, DeviceSupplyItem, LegalDocumentItem } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
+import { QueryFailure } from '@/components/QueryFailure';
+import { StatusTag } from '@/components/StatusTag';
 import { DeviceReportModal } from '@/components/DeviceReportModal';
 import { ResolveEventModal } from '@/components/ResolveEventModal';
 import { TransferDeviceModal } from '@/components/TransferDeviceModal';
@@ -46,6 +50,8 @@ import { DeviceUsageLogsPanel } from '@/components/DeviceUsageLogsPanel';
 import { DeviceLifecyclePanel } from '@/components/DeviceLifecyclePanel';
 import { useAuthStore } from '@/store/authStore';
 import { apiUrl } from '@/utils/apiBase';
+import { deviceListUrl } from '@/utils/deviceNavigation';
+import { isAxiosError } from 'axios';
 
 /** Surface Pro / tablet (~1200–1400px CSS): tối đa 2 cột; màn hẹp 1 cột; desktop rộng 3 cột. */
 const DEVICE_DETAIL_DESC_COLUMNS = {
@@ -90,6 +96,12 @@ const MAINTENANCE_LABELS: Record<number, string> = {
   4: 'Bảo trì cơ bản có thay thế linh kiện',
 };
 
+const DEVICE_SECTIONS = [
+  { label: 'Vòng đời & lịch sử', tabs: ['lifecycle', 'history', 'children'] },
+  { label: 'Hồ sơ & tài liệu', tabs: ['legal', 'files', 'camera', 'qr'] },
+  { label: 'Sử dụng & vật tư', tabs: ['usage', 'supplies'] },
+];
+
 function formatMarker(raw?: string) {
   if (!raw?.trim()) return '—';
   const d = dayjs(raw);
@@ -108,8 +120,12 @@ export function DeviceDetailPage() {
   const [resolveEvent, setResolveEvent] = useState<EventListItem | null>(null);
   const [pendingEvents, setPendingEvents] = useState<EventListItem[] | null>(null);
   const [openingResolve, setOpeningResolve] = useState(false);
+  const [section, setSection] = useState(0);
+  const [activeTab, setActiveTab] = useState(DEVICE_SECTIONS[0].tabs[0]);
   const { id } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const backToList = deviceListUrl(location.state);
   const deviceId = Number(id);
   const queryClient = useQueryClient();
   const role = useAuthStore((s) => s.user?.role);
@@ -137,7 +153,7 @@ export function DeviceDetailPage() {
       queryClient.invalidateQueries({ queryKey: ['device-history', deviceId] });
       queryClient.invalidateQueries({ queryKey: ['device-lifecycle', deviceId] });
     },
-    onError: () => message.error('Xử lý thất bại'),
+    onError: error => message.error(userMessage(error, 'Không lưu được kết quả xử lý. Vui lòng thử lại.')),
   });
 
   const openResolve = async () => {
@@ -156,8 +172,8 @@ export function DeviceDetailPage() {
         return;
       }
       setPendingEvents(items);
-    } catch {
-      message.error('Không tải được sự cố của thiết bị');
+    } catch (error) {
+      message.error(userMessage(error, 'Không tải được sự cố của thiết bị.'));
     } finally {
       setOpeningResolve(false);
     }
@@ -213,8 +229,9 @@ export function DeviceDetailPage() {
           `/api/devices/${deviceId}/legal-document`,
         );
         return res.data.data ?? null;
-      } catch {
-        return null;
+      } catch (error) {
+        if (isAxiosError(error) && error.response?.status === 404) return null;
+        throw error;
       }
     },
     enabled: deviceId > 0,
@@ -378,7 +395,7 @@ export function DeviceDetailPage() {
     }
   }, [deviceId, firstCode?.qrCode, firstCode?.nfc, qrForm]);
 
-  if (deviceId <= 0) {
+  if (!Number.isSafeInteger(deviceId) || deviceId <= 0) {
     return (
       <Card className="app-card">
         <Empty description="Mã thiết bị không hợp lệ" />
@@ -389,10 +406,13 @@ export function DeviceDetailPage() {
   if (deviceQuery.isLoading) return <LoadingCenter />;
 
   if (deviceQuery.isError || !deviceQuery.data) {
+    const missing = isAxiosError(deviceQuery.error) && deviceQuery.error.response?.status === 404;
     return (
       <Card className="app-card">
-        <Empty description="Không tìm thấy thiết bị hoặc không có quyền xem" />
-        <Link to="/devices">
+        {missing ? <Empty description="Không tìm thấy thiết bị hoặc thiết bị nằm ngoài phạm vi được phép xem" />
+          : <QueryFailure error={deviceQuery.error} fallback="Không tải được hồ sơ thiết bị."
+            onRetry={() => deviceQuery.refetch()} loading={deviceQuery.isFetching} />}
+        <Link to={backToList}>
           <Button style={{ marginTop: 16 }}>Quay lại danh sách</Button>
         </Link>
       </Card>
@@ -400,70 +420,78 @@ export function DeviceDetailPage() {
   }
 
   const d = deviceQuery.data;
+  const inspection = d.inspectionExpiryDate ? dayjs(d.inspectionExpiryDate) : null;
+  const inspectionOverdue = inspection?.isValid() && inspection.isBefore(dayjs(), 'day');
+  const inspectionSoon = inspection?.isValid() && !inspectionOverdue && inspection.diff(dayjs().startOf('day'), 'day') <= 30;
+  const eventSearch = new URLSearchParams({ deviceId: String(d.id), deviceCode: d.deviceCode || String(d.id) });
 
   return (
-    <div>
+    <div className="device-workspace">
+      <div className="device-workspace-heading">
       <PageHeader
         title={d.name || 'Chi tiết thiết bị'}
         subtitle={`ID: ${d.id}${d.deviceCode && d.deviceCode !== String(d.id) ? ` · Mã: ${d.deviceCode}` : ''}`}
         crumbs={[
-          { title: 'Thiết bị', href: '/devices' },
+          { title: 'Thiết bị', href: backToList },
           { title: d.deviceCode || String(d.id) },
         ]}
         extra={
           <Space wrap>
-            <Link to="/devices">
-              <Button icon={<RollbackOutlined />}>Quay lại</Button>
-            </Link>
-            {canMaintain && (
-              <Button icon={<SwapOutlined />} onClick={() => setTransferOpen(true)}>
-                Chuyển giao
-              </Button>
-            )}
-            {canMaintain && (
-              <Dropdown
+            <Button icon={<RollbackOutlined />} onClick={() => navigate(backToList)}>Quay lại danh sách</Button>
+            <Dropdown trigger={['click']}
                 menu={{
                   items: [
-                    {
-                      key: 'repair',
-                      label: 'Phiếu ghi nhận tình trạng (PSC)',
-                      icon: <PrinterOutlined />,
-                    },
-                    {
-                      key: 'handover',
-                      label: 'Biên bản bàn giao (BCKT)',
-                      icon: <PrinterOutlined />,
-                    },
-                    {
-                      key: 'acceptance',
-                      label: 'Phiếu ghi nhận xử lý / nghiệm thu (PNT)',
-                      icon: <PrinterOutlined />,
-                    },
+                    { key: 'edit', label: 'Chỉnh sửa thiết bị', icon: <EditOutlined /> },
+                    ...(canMaintain ? [
+                      { key: 'transfer', label: 'Chuyển giao', icon: <SwapOutlined /> },
+                      {
+                        key: 'print', label: 'In phiếu', icon: <PrinterOutlined />,
+                        children: [
+                          { key: 'repair', label: 'Phiếu ghi nhận tình trạng (PSC)' },
+                          { key: 'handover', label: 'Biên bản bàn giao (BCKT)' },
+                          { key: 'acceptance', label: 'Phiếu ghi nhận xử lý / nghiệm thu (PNT)' },
+                        ],
+                      },
+                    ] : []),
                   ],
                   onClick: ({ key }) => {
-                    navigate(`/devices/${deviceId}/print/${key}`);
+                    if (key === 'edit') navigate(`/devices/${deviceId}/edit`, { state: { deviceListUrl: backToList } });
+                    else if (key === 'transfer') setTransferOpen(true);
+                    else navigate(`/devices/${deviceId}/print/${key}`);
                   },
                 }}
               >
-                <Button icon={<PrinterOutlined />}>
-                  In phiếu <DownOutlined />
-                </Button>
+                <Button>Thao tác khác <DownOutlined /></Button>
               </Dropdown>
-            )}
-            <Button icon={<WarningOutlined />} onClick={() => setReportOpen(true)}>
+            <Button type={canMaintain ? 'default' : 'primary'} icon={<WarningOutlined />} onClick={() => setReportOpen(true)}>
               Báo sự cố
             </Button>
             {canMaintain && (
-              <Button icon={<ToolOutlined />} loading={openingResolve} onClick={openResolve}>
+              <Button type="primary" icon={<ToolOutlined />} loading={openingResolve} onClick={openResolve}>
                 Xử lý sự cố
               </Button>
             )}
-            <Link to={`/devices/${deviceId}/edit`}>
-              <Button type="primary" icon={<EditOutlined />}>Chỉnh sửa</Button>
-            </Link>
           </Space>
         }
       />
+        <dl className="device-overview">
+          <div><dt>Mã tài sản</dt><dd>{d.identityCode || '—'}</dd></div>
+          <div><dt>Serial</dt><dd>{d.serial || '—'}</dd></div>
+          <div><dt>Đơn vị sử dụng</dt><dd>{d.organizationName || '—'}</dd></div>
+          <div><dt>Vị trí / cơ sở</dt><dd>{d.locationCode || '—'}</dd></div>
+          <div><dt>Trạng thái vận hành</dt><dd><StatusTag label={d.statusName} /></dd></div>
+          <div><dt>Hạn kiểm định</dt><dd>
+            <Space size={[6, 4]} wrap>
+              {inspection?.isValid() ? inspection.format('DD/MM/YYYY') : '—'}
+              {inspectionOverdue ? <StatusTag label="Quá hạn" /> : inspectionSoon && <StatusTag label="Sắp hết hạn" />}
+            </Space>
+          </dd></div>
+          <div><dt>Mốc bảo trì</dt><dd>{formatMarker(d.maintenanceDueMarker)}</dd></div>
+        </dl>
+        <Link to={`/events?${eventSearch}`}>Xem sự cố của thiết bị</Link>
+      </div>
+      <details className="device-details-expander">
+        <summary>Thông tin chi tiết và hợp đồng bảo trì</summary>
       <Card className="app-card" title="Thông tin chung">
         <Descriptions
           className="device-detail-descriptions"
@@ -583,8 +611,15 @@ export function DeviceDetailPage() {
           )}
         </Space>
       </Card>
+      </details>
       <Card className="app-card" style={{ marginTop: 16 }}>
+        <Segmented className="device-section-selector" aria-label="Nhóm thông tin thiết bị"
+          options={DEVICE_SECTIONS.map(({ label }, value) => ({ label, value }))}
+          value={section}
+          onChange={(value) => { setSection(value); setActiveTab(DEVICE_SECTIONS[value].tabs[0]); }} />
         <Tabs
+          activeKey={activeTab}
+          onChange={setActiveTab}
           items={[
             {
               key: 'lifecycle',
@@ -725,6 +760,10 @@ export function DeviceDetailPage() {
               label: 'Hồ sơ pháp lý',
               children: legalQuery.isLoading ? (
                 <LoadingCenter />
+              ) : legalQuery.isError ? (
+                <Alert showIcon type="error"
+                  message={userMessage(legalQuery.error, 'Không tải được hồ sơ pháp lý.')}
+                  action={<Button size="small" onClick={() => legalQuery.refetch()}>Thử lại</Button>} />
               ) : !legalQuery.data ? (
                 <Empty description="Chưa có hồ sơ pháp lý">
                   {canMaintain && (
@@ -894,13 +933,18 @@ export function DeviceDetailPage() {
                 </Form>
               ),
             },
-          ]}
+          ].filter(item => DEVICE_SECTIONS[section].tabs.includes(item.key))}
         />
       </Card>
       <DeviceReportModal
         open={reportOpen}
         deviceId={deviceId}
         onClose={() => setReportOpen(false)}
+        onSuccess={() => {
+          queryClient.invalidateQueries({ queryKey: ['events'] });
+          queryClient.invalidateQueries({ queryKey: ['device-history', deviceId] });
+          queryClient.invalidateQueries({ queryKey: ['device-lifecycle', deviceId] });
+        }}
       />
       <Modal
         title="Sự cố đang chờ xử lý"

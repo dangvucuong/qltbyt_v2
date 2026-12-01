@@ -8,6 +8,7 @@ import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse, DeviceListItem, PagedResult } from '@/types/api';
 import type { CreateUsageLogPayload, UsageLogItem } from '@/types/phase2';
 import { PageHeader } from '@/components/PageHeader';
+import { QueryFailure } from '@/components/QueryFailure';
 import { useAuthStore } from '@/store/authStore';
 import { requireHoursOrSessionsRule, USAGE_LOG_PARTIAL_HINT } from '@/utils/usageLogForm';
 
@@ -170,15 +171,12 @@ export function UsageLogsPage() {
             Lọc
           </Button>
         </Form>
-        {logsQuery.isError && (
-          <div style={{ marginBottom: 12, color: '#b91c1c' }}>
-            Lỗi khi tải dữ liệu. Kiểm tra API hoặc chọn thiết bị khác.
-          </div>
-        )}
+        {logsQuery.isError ? <QueryFailure error={logsQuery.error} fallback="Không tải được nhật ký sử dụng."
+          onRetry={() => logsQuery.refetch()} loading={logsQuery.isFetching} /> : (
         <Table
           rowKey="id"
           loading={logsQuery.isFetching}
-          dataSource={logsQuery.isError ? [] : (logsQuery.data ?? [])}
+          dataSource={logsQuery.data ?? []}
           columns={[
             {
               title: 'Mã TB',
@@ -204,7 +202,7 @@ export function UsageLogsPage() {
             { title: 'Giờ', dataIndex: 'hours' },
             { title: 'Ca', dataIndex: 'sessions' },
           ]}
-        />
+        />)}
       </Card>
     </div>
   );

@@ -1,4 +1,4 @@
-import { AutoComplete, Button, Form, Input, Modal, Select, Upload, message } from 'antd';
+import { Alert, AutoComplete, Button, Form, Input, Modal, Select, Upload, message } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import axiosClient from '@/api/axiosClient';
@@ -59,19 +59,15 @@ export function DeviceReportModal({ open, deviceId, onClose, onSuccess }: Props)
         `/api/devices/${deviceId}/events`,
         values,
       );
+      if (!res.data.success) throw new Error(res.data.message || 'Không gửi được yêu cầu.');
       return res.data;
     },
     onSuccess: (data) => {
-      if (data.success) {
-        message.success(data.message || 'Gửi yêu cầu thành công');
-        form.resetFields();
-        onClose();
-        onSuccess?.();
-      } else {
-        message.error(data.message || 'Gửi yêu cầu thất bại');
-      }
+      message.success(data.message || 'Gửi yêu cầu thành công');
+      form.resetFields();
+      onClose();
+      onSuccess?.();
     },
-    onError: () => message.error('Gửi yêu cầu thất bại'),
   });
 
   const customUpload = async (options: {
@@ -97,7 +93,7 @@ export function DeviceReportModal({ open, deviceId, onClose, onSuccess }: Props)
     <Modal
       title="Gửi yêu cầu / báo sự cố"
       open={open}
-      onCancel={onClose}
+      onCancel={() => { mutation.reset(); onClose(); }}
       confirmLoading={mutation.isPending}
       onOk={() => form.submit()}
       okText="Gửi"
@@ -105,6 +101,9 @@ export function DeviceReportModal({ open, deviceId, onClose, onSuccess }: Props)
       destroyOnClose
       width={560}
     >
+      {mutation.error && <Alert className="workflow-notice" type="error" showIcon
+        message={userMessage(mutation.error, 'Không gửi được yêu cầu. Vui lòng thử lại.')}
+        description="Thông tin đã nhập vẫn còn. Bấm Gửi để thử lại." />}
       <Form
         form={form}
         layout="vertical"

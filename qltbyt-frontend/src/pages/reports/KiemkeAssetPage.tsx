@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
+  Alert,
   Button,
   Card,
   Col,
@@ -10,6 +11,7 @@ import {
   Select,
   Space,
   Table,
+  Tag,
   Typography,
   message,
 } from 'antd';
@@ -19,6 +21,7 @@ import { Link } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import axiosClient from '@/api/axiosClient';
 import { userMessage } from '@/utils/userMessage';
+import { QueryFailure } from '@/components/QueryFailure';
 import { PageHeader } from '@/components/PageHeader';
 import { useAuthStore } from '@/store/authStore';
 import type { ApiResponse, OrganizationItem, PagedResult } from '@/types/api';
@@ -83,6 +86,15 @@ function paginationLabel(total: number, range: [number, number]) {
   return `${range[0]}-${range[1]} / ${total} bản ghi`;
 }
 
+type InventoryFilters = {
+  organizationId?: number;
+  locationCode?: string;
+  procurementSource?: string;
+  receivedYear?: number;
+  minAmount?: number;
+  maxAmount?: number;
+};
+
 export function KiemkeAssetPage() {
   const user = useAuthStore((s) => s.user);
   const isStaff = user?.role === 'Admin' || user?.role === 'Technician';
@@ -92,7 +104,7 @@ export function KiemkeAssetPage() {
   const [deptPage, setDeptPage] = useState(1);
   const [deptPageSize, setDeptPageSize] = useState(DEFAULT_PAGE_SIZE);
 
-  const [submitted, setSubmitted] = useState(false);
+  const [appliedFilters, setAppliedFilters] = useState<InventoryFilters | null>(null);
   const [orgId, setOrgId] = useState<number | undefined>();
   const [location, setLocation] = useState<string | undefined>();
   const [procurement, setProcurement] = useState<string | undefined>();
@@ -140,24 +152,25 @@ export function KiemkeAssetPage() {
     },
   });
 
-  const inventoryParams = useMemo(
-    () => ({
-      organizationId: orgId,
-      locationCode: location,
-      procurementSource: procurement,
-      receivedYear: receivedYear?.year(),
-      minAmount,
-      maxAmount,
-      excludeZeroAmount: false,
-      page,
-      pageSize,
-    }),
-    [orgId, location, procurement, receivedYear, minAmount, maxAmount, page, pageSize],
-  );
+  const draftFilters: InventoryFilters = {
+    organizationId: orgId, locationCode: location, procurementSource: procurement,
+    receivedYear: receivedYear?.year(), minAmount, maxAmount,
+  };
+  const inventoryParams = { ...appliedFilters, excludeZeroAmount: false, page, pageSize };
+  const draftChanged = appliedFilters !== null && buildQuery(draftFilters) !== buildQuery(appliedFilters);
+  const invalidRange = minAmount != null && maxAmount != null && minAmount > maxAmount;
+  const appliedLabels = appliedFilters ? [
+    appliedFilters.organizationId != null && `Khoa/phòng: ${orgOptions.find(o => o.value === appliedFilters.organizationId)?.label ?? appliedFilters.organizationId}`,
+    appliedFilters.locationCode && `Vị trí: ${appliedFilters.locationCode}`,
+    appliedFilters.procurementSource && `Nguồn: ${PROCUREMENT_OPTIONS.find(o => o.value === appliedFilters.procurementSource)?.label ?? appliedFilters.procurementSource}`,
+    appliedFilters.receivedYear != null && `Năm tiếp nhận: ${appliedFilters.receivedYear}`,
+    appliedFilters.minAmount != null && `Giá từ ${formatMoney(appliedFilters.minAmount)} ₫`,
+    appliedFilters.maxAmount != null && `Giá đến ${formatMoney(appliedFilters.maxAmount)} ₫`,
+  ].filter(Boolean) : [];
 
   const inventoryQuery = useQuery({
-    queryKey: ['kiemke-inventory', inventoryParams, submitted],
-    enabled: isStaff && submitted,
+    queryKey: ['kiemke-inventory', inventoryParams],
+    enabled: isStaff && appliedFilters !== null,
     queryFn: async () => {
       const qs = buildQuery(inventoryParams);
       const res = await axiosClient.get<ApiResponse<PagedResult<KiemkeAssetRow>>>(
@@ -169,18 +182,6 @@ export function KiemkeAssetPage() {
       return normalizePaged(res.data.data);
     },
   });
-
-  useEffect(() => {
-    if (inventoryQuery.error) {
-      message.error(userMessage(inventoryQuery.error, 'Tải dữ liệu thất bại'));
-    }
-  }, [inventoryQuery.error]);
-
-  useEffect(() => {
-    if (deptQuery.error) {
-      message.error(userMessage(deptQuery.error, 'Tải dữ liệu thất bại'));
-    }
-  }, [deptQuery.error]);
 
   const baseColumns = [
     {
@@ -246,24 +247,30 @@ export function KiemkeAssetPage() {
       const qs = buildQuery({ ...deptParams, page: 1, pageSize: 5000 });
       await downloadFile(`/api/asset-inventory/export?${qs}`, 'Thong-ke-TS-theo-khoa.xlsx');
       message.success('Đã xuất Excel');
-    } catch {
-      message.error('Xuất Excel thất bại');
+    } catch (error) {
+      message.error(userMessage(error, 'Không xuất được tệp Excel.'));
     }
   };
 
   const onExportInventory = async () => {
+    if (appliedFilters === null) return;
     try {
       const qs = buildQuery({ ...inventoryParams, page: 1, pageSize: 5000 });
       await downloadFile(`/api/asset-inventory/export?${qs}`, 'Kiemke_TBYT.xlsx');
       message.success('Đã xuất Excel');
-    } catch {
-      message.error('Xuất Excel thất bại');
+    } catch (error) {
+      message.error(userMessage(error, 'Không xuất được tệp Excel.'));
     }
   };
 
   const onRunInventory = () => {
+    if (invalidRange) return;
     setPage(1);
-    setSubmitted(true);
+    if (appliedFilters && !draftChanged && page === 1) {
+      void inventoryQuery.refetch();
+    } else {
+      setAppliedFilters(draftFilters);
+    }
   };
 
   if (!isStaff) {
@@ -291,10 +298,11 @@ export function KiemkeAssetPage() {
               }}
             />
             <Button type="primary" icon={<FileExcelOutlined />} onClick={onExportDepartment}>
-              Xuất Excel
+              Xuất Excel theo khoa
             </Button>
           </Space>
-          <Table
+          {deptQuery.isError ? <QueryFailure error={deptQuery.error} fallback="Không tải được dữ liệu theo khoa."
+            onRetry={() => deptQuery.refetch()} loading={deptQuery.isFetching} /> : <Table
             rowKey="id"
             size="small"
             loading={deptQuery.isLoading}
@@ -313,7 +321,7 @@ export function KiemkeAssetPage() {
               },
               showTotal: paginationLabel,
             }}
-          />
+          />}
         </Card>
       </div>
     );
@@ -394,19 +402,33 @@ export function KiemkeAssetPage() {
               </Form.Item>
             </Col>
           </Row>
-          <Space>
-            <Button type="primary" icon={<SearchOutlined />} onClick={onRunInventory}>
-              Thực hiện
+          {invalidRange && <Alert className="workflow-notice" showIcon type="error"
+            message="Giá thấp nhất phải nhỏ hơn hoặc bằng giá cao nhất." />}
+          <Space wrap>
+            <Button type="primary" icon={<SearchOutlined />} onClick={onRunInventory}
+              disabled={invalidRange} loading={inventoryQuery.isFetching}>
+              Áp dụng bộ lọc
             </Button>
-            <Button icon={<FileExcelOutlined />} onClick={onExportInventory} disabled={!submitted}>
-              Xuất Excel
+            <Button icon={<FileExcelOutlined />} onClick={onExportInventory}
+              disabled={!inventoryQuery.isSuccess || inventoryQuery.isFetching}>
+              Xuất Excel theo kết quả
             </Button>
           </Space>
         </Form>
       </Card>
-      {submitted && (
+      {appliedFilters && (
         <Card className="app-card" style={{ marginTop: 16 }}>
-          <Table
+          <div className="workflow-context">
+            <strong>Bộ lọc của kết quả</strong>
+            <Space wrap size={[4, 4]}>
+              {appliedLabels.length ? appliedLabels.map(label => <Tag key={String(label)}>{label}</Tag>)
+                : <Tag>Tất cả thiết bị có thông tin nguyên giá</Tag>}
+            </Space>
+          </div>
+          {draftChanged && <Alert className="workflow-notice" showIcon type="info"
+            message="Bộ lọc đã thay đổi. Bấm Áp dụng bộ lọc để cập nhật bảng và tệp Excel." />}
+          {inventoryQuery.isError ? <QueryFailure error={inventoryQuery.error} fallback="Không tải được kết quả kiểm kê."
+            onRetry={() => inventoryQuery.refetch()} loading={inventoryQuery.isFetching} /> : <Table
             rowKey="id"
             size="small"
             loading={inventoryQuery.isLoading}
@@ -425,7 +447,7 @@ export function KiemkeAssetPage() {
               },
               showTotal: paginationLabel,
             }}
-          />
+          />}
         </Card>
       )}
     </div>

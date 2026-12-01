@@ -16,7 +16,8 @@ import { FileOutlined, UploadOutlined } from '@ant-design/icons';
 import { useEffect } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { deviceListUrl } from '@/utils/deviceNavigation';
 import axiosClient from '@/api/axiosClient';
 import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse, DeviceDetail, MasterItem, OrganizationItem } from '@/types/api';
@@ -139,6 +140,8 @@ export function DeviceFormPage() {
   const isEdit = Boolean(id && id !== 'new');
   const deviceId = isEdit ? Number(id) : 0;
   const navigate = useNavigate();
+  const location = useLocation();
+  const backToList = deviceListUrl(location.state);
   const queryClient = useQueryClient();
   const [form] = Form.useForm();
 
@@ -234,7 +237,7 @@ export function DeviceFormPage() {
     },
     onSuccess: () => {
       message.success(isEdit ? 'Cập nhật thiết bị thành công' : 'Thêm thiết bị thành công');
-      navigate('/devices');
+      navigate(backToList);
     },
     onError: (err) => message.error(userMessage(err, 'Lưu thất bại. Kiểm tra dữ liệu và thử lại.')),
   });
@@ -561,7 +564,7 @@ export function DeviceFormPage() {
           <Button type="primary" htmlType="submit" loading={saveMutation.isPending}>
             Lưu thiết bị
           </Button>
-          <Link to="/devices">
+          <Link to={backToList}>
             <Button>Hủy</Button>
           </Link>
         </Space>

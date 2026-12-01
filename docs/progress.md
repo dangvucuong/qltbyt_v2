@@ -1,7 +1,7 @@
 # Progress
 
 ## Current goal
-- Thông báo trên giao diện và API dùng tiếng Việt, kể cả khi mất mạng hoặc dữ liệu không đúng định dạng.
+- Nối trạng thái giấy phép vào trang đăng nhập React và nghiệm thu demo qua HTTPS.
 
 ## In progress
 - Quản trị giấy phép đã mở rộng trên dev. Nối trạng thái vào React và nghiệm thu demo vẫn để sau.
@@ -39,15 +39,13 @@
 - Database local `db_QLTBYT` còn 22 thiết bị: 20 máy giữ lại và 2 máy QA. API đang chạy cần khởi động lại mới có bản kiểm kê mới
 
 ## Done (recent)
+- 2026-12-01 Thống nhất màu, cỡ chữ và nhãn trạng thái, kiểm tra Tổng quan, Hồ sơ thiết bị và Sự cố trên máy tính và điện thoại.
+- 2026-12-01 Đồng nhất thông báo lỗi tiếng Việt, bổ sung nút thử tải lại và giữ nội dung báo sự cố khi gửi lỗi.
+- 2026-12-01 Cập nhật kiểm kê, hồ sơ pháp lý và Kho TVT. Tệp Excel dùng bộ lọc đã áp dụng, hồ sơ hiển thị hạn giấy phép, phiếu xuất hiển thị tồn dự kiến.
+- 2026-12-01 Cập nhật Tổng quan theo vai trò, mở trực tiếp hàng đợi sự cố và danh sách thiết bị đến hạn kiểm định.
+- 2026-12-01 Làm giao diện thử cho danh sách và hồ sơ thiết bị, giữ bộ lọc khi quay lại và mở nhanh hàng đợi sự cố.
+- 2026-12-01 Đẩy `master` lên GitHub, commit `3724f4f`. Không đưa khóa quản trị và bản xuất hội thoại
 - 2026-12-01 Thông báo tiếng Việt: mất mạng, lỗi ngày, nhập Excel, tải tệp, nhãn kho, lỗi giấy phép
 - 2026-12-01 Nhật ký hệ thống: lọc theo ngày lịch YYYY-MM-DD, cả hai mốc đều lấy đầu ngày
 - 2026-12-01 Chuông thông báo: nhãn Chưa xem/Đã xem. «Xem tất cả» tắt badge
 - 2026-12-01 Nhân sự: bỏ chọn đơn vị được lưu. Nhân sự và đơn vị từ chối email sai định dạng
-- 2026-12-01 Hồ sơ pháp lý: User không còn xem danh sách; form trống bị từ chối
-- 2026-12-01 Gói thầu: từ chối mã trùng; danh sách thiết bị của gói trả thêm đơn vị sử dụng
-- 2026-12-01 Nhật ký sử dụng: từ chối khi trống cả Số giờ và Số ca; cập nhật một trường thì giữ trường còn lại
-- 2026-12-01 Kiểm kê: Excel của User bỏ nguyên giá và khấu hao. Giá cao nhất bằng 0 chỉ giữ máy có nguyên giá không quá 0
-- 2026-12-01 Xử lý sự cố giữ mô tả gốc, nội dung xử lý lưu riêng. Chuyển giao ghi nhận là đã xong, không còn dòng chờ xử lý
-- 2026-12-01 Xóa dữ liệu thừa ngoài 20 thiết bị: 3 máy demo, 2 sự cố, 29 hồ sơ pháp lý không gắn máy, 3 file và 3 mã QR
-- 2026-12-01 Quét QR và ô tìm thiết bị khớp đúng nội dung QR/NFC đã lưu ở QuanlyMa
-- 2026-12-01 Thêm hồ sơ và danh sách bệnh viện, tìm kiếm, lọc, loại giấy phép, ngày cấp và lịch sử thay đổi. Đã kiểm tra đọc tệp giấy phép cũ qua HTTPS.

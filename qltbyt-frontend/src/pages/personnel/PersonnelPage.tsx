@@ -7,6 +7,8 @@ import type { ApiResponse, OrganizationItem } from '@/types/api';
 import type { PersonnelItem } from '@/types/phase2';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
+import { QueryFailure } from '@/components/QueryFailure';
+import { userMessage } from '@/utils/userMessage';
 import { toOrgSelectOptions } from '@/utils/organizationOptions';
 
 export function PersonnelPage() {
@@ -50,10 +52,7 @@ export function PersonnelPage() {
       form.resetFields();
       queryClient.invalidateQueries({ queryKey: ['personnel'] });
     },
-    onError: (err: { response?: { data?: { message?: string; errors?: string[] } } }) => {
-      const data = err.response?.data;
-      message.error(data?.errors?.[0] ?? data?.message ?? 'Lưu thất bại');
-    },
+    onError: err => message.error(userMessage(err, 'Không lưu được nhân sự.')),
   });
 
   const deleteMutation = useMutation({
@@ -62,7 +61,7 @@ export function PersonnelPage() {
       message.success('Đã xóa');
       queryClient.invalidateQueries({ queryKey: ['personnel'] });
     },
-    onError: () => message.error('Xóa thất bại'),
+    onError: err => message.error(userMessage(err, 'Không xóa được nhân sự.')),
   });
 
   if (listQuery.isLoading) return <LoadingCenter />;
@@ -87,6 +86,8 @@ export function PersonnelPage() {
         }
       />
       <Card className="app-card">
+        {listQuery.isError ? <QueryFailure error={listQuery.error} fallback="Không tải được danh sách nhân sự."
+          onRetry={() => listQuery.refetch()} loading={listQuery.isFetching} /> : (
         <Table
           rowKey="id"
           dataSource={listQuery.data ?? []}
@@ -116,7 +117,7 @@ export function PersonnelPage() {
               ),
             },
           ]}
-        />
+        />)}
       </Card>
       <Modal
         title={editing ? 'Sửa nhân sự' : 'Thêm nhân sự'}

@@ -16,7 +16,7 @@ export function PageHeader({
   extra?: ReactNode;
 }) {
   return (
-    <div style={{ marginBottom: 24 }}>
+    <div className="app-page-header">
       {crumbs && crumbs.length > 0 && (
         <Breadcrumb
           style={{ marginBottom: 8 }}
@@ -34,12 +34,12 @@ export function PageHeader({
           flexWrap: 'wrap',
         }}
       >
-        <div>
-          <Typography.Title level={3} style={{ margin: 0, fontWeight: 700 }}>
+        <div className="app-page-header-copy">
+          <Typography.Title level={3} className="app-page-title">
             {title}
           </Typography.Title>
           {subtitle && (
-            <Typography.Text type="secondary" style={{ fontSize: 14 }}>
+            <Typography.Text type="secondary" className="app-page-subtitle">
               {subtitle}
             </Typography.Text>
           )}

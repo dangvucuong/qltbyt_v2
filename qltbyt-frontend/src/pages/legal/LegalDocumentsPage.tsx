@@ -1,4 +1,5 @@
 import {
+  Alert,
   Button,
   Card,
   Form,
@@ -9,10 +10,11 @@ import {
   Select,
   Space,
   Table,
+  Tag,
   Upload,
   message,
 } from 'antd';
-import { PlusOutlined, UploadOutlined } from '@ant-design/icons';
+import { PlusOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import axiosClient from '@/api/axiosClient';
@@ -22,6 +24,11 @@ import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { useAuthStore } from '@/store/authStore';
 import { apiUrl } from '@/utils/apiBase';
+import { userMessage } from '@/utils/userMessage';
+import dayjs from 'dayjs';
+import customParseFormat from 'dayjs/plugin/customParseFormat';
+
+dayjs.extend(customParseFormat);
 import { requireLegalDocumentContent } from '@/utils/legalDocumentForm';
 
 function fileUrl(path?: string) {
@@ -35,6 +42,22 @@ function cell(v?: string | null) {
   return t ? t : '—';
 }
 
+function permitExpiry(value?: string) {
+  const raw = value?.trim();
+  if (!raw) return '—';
+  const dateText = /^\d{4}-\d{2}-\d{2}T/.test(raw) ? raw.slice(0, 10) : raw;
+  const date = dayjs(dateText, ['DD/MM/YYYY', 'D/M/YYYY', 'YYYY-MM-DD'], true);
+  if (!date.isValid()) return raw;
+  const days = date.diff(dayjs().startOf('day'), 'day');
+  return (
+    <Space wrap size={[4, 4]}>
+      <span>{date.format('DD/MM/YYYY')}</span>
+      {days < 0 ? <Tag color="error">Quá hạn</Tag>
+        : days <= 30 ? <Tag color="warning">{days === 0 ? 'Hết hạn hôm nay' : `Còn ${days} ngày`}</Tag> : null}
+    </Space>
+  );
+}
+
 export function LegalDocumentsPage() {
   const role = useAuthStore((s) => s.user?.role);
   const canMaintain = role === 'Admin' || role === 'Technician';
@@ -42,6 +65,8 @@ export function LegalDocumentsPage() {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<LegalDocumentItem | null>(null);
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
   const [form] = Form.useForm<CreateLegalDocumentPayload>();
 
   const listQuery = useQuery({
@@ -88,7 +113,7 @@ export function LegalDocumentsPage() {
       queryClient.invalidateQueries({ queryKey: ['legal-documents'] });
     },
     onError: (err: { response?: { data?: { message?: string } } }) => {
-      message.error(err.response?.data?.message ?? 'Lưu thất bại');
+      message.error(userMessage(err, 'Không lưu được hồ sơ pháp lý.'));
     },
   });
 
@@ -98,7 +123,7 @@ export function LegalDocumentsPage() {
       message.success('Đã xóa hồ sơ');
       queryClient.invalidateQueries({ queryKey: ['legal-documents'] });
     },
-    onError: () => message.error('Xóa thất bại (chỉ Admin)'),
+    onError: err => message.error(userMessage(err, 'Không xóa được hồ sơ pháp lý.')),
   });
 
   const uploadMutation = useMutation({
@@ -113,16 +138,20 @@ export function LegalDocumentsPage() {
       message.success('Tải file thành công');
       queryClient.invalidateQueries({ queryKey: ['legal-documents'] });
     },
-    onError: () => message.error('Tải file thất bại'),
+    onError: err => message.error(userMessage(err, 'Không tải lên được tệp hồ sơ.')),
   });
 
-  if (listQuery.isLoading) return <LoadingCenter />;
+  const term = search.trim().toLocaleLowerCase('vi-VN');
+  const filtered = (listQuery.data ?? []).filter(row => !term || [
+    String(row.id), row.deviceDisplayName, row.deviceCode, row.deviceCodes,
+    row.inspectionCertificate, row.importPermit, row.circulationPermit,
+  ].some(value => value?.toLocaleLowerCase('vi-VN').includes(term)));
 
   return (
     <div>
       <PageHeader
         title="Hồ sơ pháp lý"
-        subtitle="Bảng ThongtinHS (tương đương thongtinhs.aspx). Cột thiết bị hiển thị tên từ ID như hệ cũ."
+        subtitle="Tra cứu giấy tờ, hạn giấy phép và tệp của thiết bị"
         extra={
           canMaintain ? (
             <Button
@@ -140,12 +169,20 @@ export function LegalDocumentsPage() {
         }
       />
       <Card className="app-card">
+        <Input className="workflow-search" aria-label="Tìm hồ sơ pháp lý" allowClear prefix={<SearchOutlined />}
+          placeholder="Tìm theo thiết bị, ID hồ sơ hoặc số giấy tờ"
+          value={search} onChange={event => { setSearch(event.target.value); setPage(1); }} />
+        {listQuery.isError ? (
+          <Alert showIcon type="error" message={userMessage(listQuery.error, 'Không tải được danh sách hồ sơ pháp lý.')}
+            action={<Button size="small" onClick={() => listQuery.refetch()}>Thử lại</Button>} />
+        ) : listQuery.isLoading ? <LoadingCenter /> : (
         <Table
           rowKey="id"
           size="small"
-          dataSource={listQuery.data ?? []}
-          scroll={{ x: 1400 }}
-          pagination={{ pageSize: 20, showTotal: (t) => `Tổng ${t} hồ sơ` }}
+          dataSource={filtered}
+          scroll={{ x: 1600 }}
+          locale={{ emptyText: term ? 'Không tìm thấy hồ sơ phù hợp' : 'Chưa có hồ sơ pháp lý' }}
+          pagination={{ current: page, pageSize: 20, onChange: setPage, showTotal: (t) => `Tổng ${t} hồ sơ` }}
           columns={[
             { title: 'ID', dataIndex: 'id', width: 70 },
             {
@@ -167,16 +204,22 @@ export function LegalDocumentsPage() {
               render: (v: string) => cell(v),
             },
             {
-              title: 'Hạn NK',
+              title: 'Hạn nhập khẩu',
               dataIndex: 'importPermitExpiry',
-              width: 120,
-              render: (v: string) => cell(v),
+              width: 155,
+              render: permitExpiry,
             },
             {
               title: 'GP lưu hành',
               dataIndex: 'circulationPermit',
               width: 120,
               render: (v: string) => cell(v),
+            },
+            {
+              title: 'Hạn lưu hành',
+              dataIndex: 'circulationPermitExpiry',
+              width: 155,
+              render: permitExpiry,
             },
             {
               title: 'Gói thầu',
@@ -192,13 +235,13 @@ export function LegalDocumentsPage() {
               render: (v) => (v != null ? Number(v).toLocaleString('vi-VN') : '—'),
             },
             {
-              title: 'File',
+              title: 'Tệp',
               dataIndex: 'filePath',
               width: 80,
               render: (p) =>
                 p ? (
                   <a href={fileUrl(p)} target="_blank" rel="noreferrer">
-                    Tải
+                    Mở tệp
                   </a>
                 ) : (
                   '—'
@@ -220,7 +263,7 @@ export function LegalDocumentsPage() {
                           }}
                         >
                           <Button size="small" icon={<UploadOutlined />}>
-                            File
+                            Tải tệp lên
                           </Button>
                         </Upload>
                         <Button
@@ -267,7 +310,7 @@ export function LegalDocumentsPage() {
                 ]
               : []),
           ]}
-        />
+        />)}
       </Card>
       <Modal
         open={open}

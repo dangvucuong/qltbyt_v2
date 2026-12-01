@@ -1,7 +1,7 @@
-import { Button, Card, Input, Select, Space, Table, Tag, Tooltip, Upload, message } from 'antd';
-import { PlusOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons';
+import { Alert, Button, Card, Input, Select, Space, Table, Tooltip, Upload, message } from 'antd';
+import { PlusOutlined, QrcodeOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import axiosClient from '@/api/axiosClient';
 import type {
@@ -13,21 +13,18 @@ import type {
 } from '@/types/api';
 import type { BiddingPackageItem } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
+import { StatusTag } from '@/components/StatusTag';
 import { useAuthStore } from '@/store/authStore';
 import { toOrgSelectOptions } from '@/utils/organizationOptions';
 import { userMessage } from '@/utils/userMessage';
-
-function statusTagColor(name?: string) {
-  if (!name) return 'default';
-  const n = name.toLowerCase();
-  if (n.includes('hoạt') || n.includes('hoat')) return 'success';
-  if (n.includes('hỏng') || n.includes('hong')) return 'error';
-  return 'processing';
-}
+import { canAccessBidding } from '@/utils/permissions';
 
 export function DeviceListPage() {
   const [params, setParams] = useSearchParams();
-  const role = useAuthStore((s) => s.user?.role);
+  const navigate = useNavigate();
+  const user = useAuthStore((s) => s.user);
+  const role = user?.role;
+  const canBrowseBidding = canAccessBidding(user);
   const canImport = role === 'Admin' || role === 'Technician';
   const page = Number(params.get('page') || 1);
   const pageSizeRaw = Number(params.get('pageSize') || 20);
@@ -37,9 +34,11 @@ export function DeviceListPage() {
   const statusId = params.get('statusId');
   const typeId = params.get('typeId');
   const biddingPackageCode = params.get('biddingPackageCode') || '';
+  const days = Number(params.get('expiringWithinDays'));
+  const inspectionDays = [30, 60, 90].includes(days) ? days : undefined;
 
   const devicesQuery = useQuery({
-    queryKey: ['devices', page, pageSize, search, organizationId, statusId, typeId, biddingPackageCode],
+    queryKey: ['devices', page, pageSize, search, organizationId, statusId, typeId, biddingPackageCode, inspectionDays],
     queryFn: async () => {
       const q = new URLSearchParams({
         page: String(page),
@@ -50,6 +49,10 @@ export function DeviceListPage() {
       if (statusId) q.set('statusId', statusId);
       if (typeId) q.set('typeId', typeId);
       if (biddingPackageCode) q.set('biddingPackageCode', biddingPackageCode);
+      if (inspectionDays) {
+        q.set('expiringWithinDays', String(inspectionDays));
+        q.set('sortBy', 'inspection');
+      }
       const res = await axiosClient.get<ApiResponse<PagedResult<DeviceListItem>>>(
         `/api/devices?${q}`,
       );
@@ -83,6 +86,7 @@ export function DeviceListPage() {
 
   const biddingPackages = useQuery({
     queryKey: ['bidding-packages-lookup'],
+    enabled: canBrowseBidding,
     queryFn: async () => {
       const res = await axiosClient.get<ApiResponse<BiddingPackageItem[]>>('/api/bidding');
       return res.data.data ?? [];
@@ -106,6 +110,23 @@ export function DeviceListPage() {
       .filter((o): o is { value: string; label: string } => o !== null) ?? [];
 
   const data = devicesQuery.data;
+  const listState = { deviceListUrl: `/devices${params.size ? `?${params.toString()}` : ''}` };
+  const orgOptions = toOrgSelectOptions(orgs.data);
+  const filters = [
+    { key: 'search', value: search, label: search, title: 'Tìm kiếm' },
+    { key: 'organizationId', value: organizationId, label: orgOptions.find(o => o.value === Number(organizationId))?.label, title: 'Đơn vị' },
+    { key: 'statusId', value: statusId, label: masterStatus.data?.find(o => o.id === Number(statusId))?.name, title: 'Trạng thái' },
+    { key: 'typeId', value: typeId, label: masterTypes.data?.find(o => o.id === Number(typeId))?.name, title: 'Loại' },
+    { key: 'biddingPackageCode', value: biddingPackageCode, label: biddingPackageOptions.find(o => o.value === biddingPackageCode)?.label, title: 'Gói thầu' },
+    { key: 'expiringWithinDays', value: inspectionDays, label: `Trong ${inspectionDays} ngày (gồm quá hạn)`, title: 'Kiểm định' },
+  ].filter(filter => Boolean(filter.value));
+
+  const removeFilters = (keys: string[]) => {
+    const next = new URLSearchParams(params);
+    keys.forEach(key => next.delete(key));
+    next.delete('page');
+    setParams(next);
+  };
 
   const importMutation = useMutation({
     mutationFn: async (file: File) => {
@@ -130,7 +151,8 @@ export function DeviceListPage() {
         title="Danh sách thiết bị"
         subtitle="Tìm kiếm, lọc và quản lý thiết bị y tế"
         extra={
-          <Space>
+          <Space wrap>
+            <Button icon={<QrcodeOutlined />} onClick={() => navigate('/scan-qr')}>Quét QR</Button>
             {canImport && (
               <Upload
                 accept=".xlsx,.xls"
@@ -145,17 +167,19 @@ export function DeviceListPage() {
                 </Button>
               </Upload>
             )}
-            <Link to="/devices/new">
+            {canImport && <Link to="/devices/new" state={listState}>
               <Button type="primary" icon={<PlusOutlined />} size="middle">
                 Thêm thiết bị
               </Button>
-            </Link>
+            </Link>}
           </Space>
         }
       />
       <div className="app-filter-bar">
         <Space wrap size="middle">
           <Input.Search
+            key={search}
+            aria-label="Tìm thiết bị"
             placeholder="Tìm ID, mã định danh, serial, tên..."
             allowClear
             defaultValue={search}
@@ -176,7 +200,7 @@ export function DeviceListPage() {
             optionFilterProp="label"
             style={{ width: 200 }}
             value={organizationId ? Number(organizationId) : undefined}
-            options={toOrgSelectOptions(orgs.data)}
+            options={orgOptions}
             onChange={(v) => {
               const next = new URLSearchParams(params);
               next.set('page', '1');
@@ -213,7 +237,7 @@ export function DeviceListPage() {
               setParams(next);
             }}
           />
-          <Select
+          {canBrowseBidding && <Select
             placeholder="Gói thầu"
             allowClear
             showSearch
@@ -229,9 +253,39 @@ export function DeviceListPage() {
               else next.delete('biddingPackageCode');
               setParams(next);
             }}
+          />}
+          <Select
+            aria-label="Hạn kiểm định"
+            placeholder="Hạn kiểm định"
+            allowClear
+            style={{ width: 245 }}
+            value={inspectionDays}
+            options={[30, 60, 90].map(value => ({ value, label: `Trong ${value} ngày (gồm quá hạn)` }))}
+            onChange={(value) => {
+              if (!value) return removeFilters(['expiringWithinDays']);
+              const next = new URLSearchParams(params);
+              next.set('expiringWithinDays', String(value));
+              next.delete('page');
+              setParams(next);
+            }}
           />
         </Space>
       </div>
+      {filters.length > 0 && (
+        <div className="device-filter-summary" aria-label="Bộ lọc đang áp dụng">
+          {filters.map(({ key, label, value, title }) => (
+            <Button key={key} size="small" onClick={() => removeFilters([key])}
+              aria-label={`Bỏ lọc ${title}: ${label || value}`}>
+              {title}: {label || value} ×
+            </Button>
+          ))}
+          <Button size="small" type="link" onClick={() => removeFilters(filters.map(filter => filter.key))}>Xóa bộ lọc</Button>
+        </div>
+      )}
+      {devicesQuery.isError && (
+        <Alert showIcon type="error" message={userMessage(devicesQuery.error, 'Không tải được danh sách thiết bị.')}
+          action={<Button size="small" onClick={() => devicesQuery.refetch()}>Thử lại</Button>} />
+      )}
       <Card className="app-card" bodyStyle={{ padding: 0 }}>
         <Table
           rowKey="id"
@@ -239,6 +293,8 @@ export function DeviceListPage() {
           tableLayout="fixed"
           loading={devicesQuery.isLoading}
           dataSource={data?.items ?? []}
+          scroll={{ x: 830 }}
+          locale={{ emptyText: filters.length ? 'Không có thiết bị phù hợp bộ lọc' : 'Chưa có thiết bị để hiển thị' }}
           pagination={{
             current: page,
             pageSize,
@@ -262,7 +318,7 @@ export function DeviceListPage() {
               width: 110,
               ellipsis: true,
               render: (_, row) => (
-                <Link to={`/devices/${row.id}`}>
+                <Link to={`/devices/${row.id}`} state={listState}>
                   {row.deviceCode?.trim() || String(row.id)}
                 </Link>
               ),
@@ -272,7 +328,7 @@ export function DeviceListPage() {
               dataIndex: 'name',
               ellipsis: true,
               render: (name, row) => (
-                <Link to={`/devices/${row.id}`}>{name || '—'}</Link>
+                <Link to={`/devices/${row.id}`} state={listState}>{name || '—'}</Link>
               ),
             },
             { title: 'Loại', dataIndex: 'typeName', width: 140 },
@@ -286,9 +342,9 @@ export function DeviceListPage() {
                 if (!t) return '—';
                 return (
                   <Tooltip title={t}>
-                    <Tag color={statusTagColor(t)} className="device-list-status-tag">
+                    <StatusTag label={t} className="device-list-status-tag">
                       <span className="device-list-status-text">{t}</span>
-                    </Tag>
+                    </StatusTag>
                   </Tooltip>
                 );
               },
@@ -304,7 +360,7 @@ export function DeviceListPage() {
               title: 'Thao tác',
               width: 100,
               render: (_, row) => (
-                <Link to={`/devices/${row.id}/edit`}>Chỉnh sửa</Link>
+                <Link to={`/devices/${row.id}/edit`} state={listState}>Chỉnh sửa</Link>
               ),
             },
           ]}

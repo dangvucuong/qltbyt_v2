@@ -1,7 +1,9 @@
 import {
+  Alert,
   Button,
   Card,
   Col,
+  DatePicker,
   Form,
   Input,
   InputNumber,
@@ -9,6 +11,7 @@ import {
   Row,
   Select,
   Statistic,
+  Tag,
   Table,
   Tabs,
   message,
@@ -16,10 +19,12 @@ import {
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
+import dayjs, { type Dayjs } from 'dayjs';
 import axiosClient from '@/api/axiosClient';
 import type { ApiResponse } from '@/types/api';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
+import { userMessage } from '@/utils/userMessage';
 
 type Commodity = { id: number; code?: string; name?: string; activeIngredient?: string; stockOnHand: number };
 type Batch = { id: number; batchCode?: string };
@@ -41,6 +46,14 @@ type WarehouseReport = {
   exportLines: number;
 };
 
+type ImportValues = { commodityId: number; batchId?: number; quantity: number; expiryDate?: Dayjs };
+type ExportValues = { importId: number; quantity: number; note?: string };
+
+function expiryLabel(value?: string) {
+  const date = value ? dayjs(value) : null;
+  return date?.isValid() ? date.format('DD/MM/YYYY') : 'Chưa ghi hạn';
+}
+
 export function WarehousePage() {
   const queryClient = useQueryClient();
   const [commodityOpen, setCommodityOpen] = useState(false);
@@ -49,8 +62,10 @@ export function WarehousePage() {
   const [exportOpen, setExportOpen] = useState(false);
   const [commodityForm] = Form.useForm();
   const [batchForm] = Form.useForm();
-  const [importForm] = Form.useForm();
-  const [exportForm] = Form.useForm();
+  const [importForm] = Form.useForm<ImportValues>();
+  const [exportForm] = Form.useForm<ExportValues>();
+  const exportImportId = Form.useWatch('importId', exportForm);
+  const exportQuantity = Form.useWatch('quantity', exportForm);
 
   const commoditiesQuery = useQuery({
     queryKey: ['warehouse-commodities'],
@@ -108,8 +123,7 @@ export function WarehousePage() {
       commodityForm.resetFields();
       invalidate();
     },
-    onError: (e: { response?: { data?: { message?: string } } }) =>
-      message.error(e.response?.data?.message ?? 'Thêm hàng hóa thất bại'),
+    onError: error => message.error(userMessage(error, 'Không thêm được hàng hóa.')),
   });
 
   const createBatch = useMutation({
@@ -121,28 +135,23 @@ export function WarehousePage() {
       batchForm.resetFields();
       queryClient.invalidateQueries({ queryKey: ['warehouse-batches'] });
     },
-    onError: () => message.error('Thêm lô thất bại'),
+    onError: error => message.error(userMessage(error, 'Không thêm được lô hàng.')),
   });
 
   const importStock = useMutation({
-    mutationFn: async (values: {
-      commodityId: number;
-      batchId?: number;
-      quantity: number;
-      expiryDate?: string;
-    }) => axiosClient.post('/api/warehouse/imports', values),
+    mutationFn: async ({ expiryDate, ...values }: ImportValues) =>
+      axiosClient.post('/api/warehouse/imports', { ...values, expiryDate: expiryDate?.format('YYYY-MM-DD') }),
     onSuccess: () => {
       message.success('Nhập kho thành công');
       setImportOpen(false);
       importForm.resetFields();
       invalidate();
     },
-    onError: (e: { response?: { data?: { message?: string } } }) =>
-      message.error(e.response?.data?.message ?? 'Nhập kho thất bại'),
+    onError: error => message.error(userMessage(error, 'Không lưu được phiếu nhập kho.')),
   });
 
   const exportStock = useMutation({
-    mutationFn: async (values: { importId: number; quantity: number; note?: string }) =>
+    mutationFn: async (values: ExportValues) =>
       axiosClient.post('/api/warehouse/exports', values),
     onSuccess: () => {
       message.success('Xuất kho thành công');
@@ -150,37 +159,48 @@ export function WarehousePage() {
       exportForm.resetFields();
       invalidate();
     },
-    onError: (e: { response?: { data?: { message?: string } } }) =>
-      message.error(e.response?.data?.message ?? 'Xuất kho thất bại'),
+    onError: error => {
+      message.error(userMessage(error, 'Không lưu được phiếu xuất kho.'));
+      void importsQuery.refetch();
+    },
   });
 
   if (commoditiesQuery.isLoading || reportQuery.isLoading) return <LoadingCenter />;
   const commodities = commoditiesQuery.data ?? [];
   const batches = batchesQuery.data ?? [];
   const imports = importsQuery.data ?? [];
+  const availableImports = imports.filter(i => (i.stockBalance ?? 0) > 0);
+  const selectedImport = imports.find(i => i.id === exportImportId);
+  const selectedBalance = selectedImport?.stockBalance ?? 0;
+  const exceedsStock = selectedImport != null && exportQuantity != null && exportQuantity > selectedBalance;
+  const failedQueries = [commoditiesQuery, batchesQuery, importsQuery, exportsQuery, reportQuery]
+    .filter(query => query.isError);
 
   return (
     <div>
       <PageHeader title="Kho TVT / thuốc" subtitle="Nhập xuất lô hàng và tồn kho" />
+      {failedQueries.length > 0 && <Alert className="workflow-notice" showIcon type="error"
+        message={userMessage(failedQueries[0].error, 'Không tải được một phần dữ liệu kho.')}
+        action={<Button size="small" onClick={() => failedQueries.forEach(query => void query.refetch())}>Thử lại</Button>} />}
       <Row gutter={[16, 16]}>
         <Col xs={24} sm={12} lg={6}>
           <Card className="app-card">
-            <Statistic title="Mặt hàng" value={reportQuery.data?.totalCommodities ?? 0} />
+            <Statistic title="Mặt hàng" value={reportQuery.data?.totalCommodities ?? '—'} />
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card className="app-card">
-            <Statistic title="Tồn kho (đơn vị)" value={reportQuery.data?.totalStockUnits ?? 0} />
+            <Statistic title="Tồn kho (đơn vị)" value={reportQuery.data?.totalStockUnits ?? '—'} />
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card className="app-card">
-            <Statistic title="Dòng nhập" value={reportQuery.data?.importLines ?? 0} />
+            <Statistic title="Dòng nhập" value={reportQuery.data?.importLines ?? '—'} />
           </Card>
         </Col>
         <Col xs={24} sm={12} lg={6}>
           <Card className="app-card">
-            <Statistic title="Dòng xuất" value={reportQuery.data?.exportLines ?? 0} />
+            <Statistic title="Dòng xuất" value={reportQuery.data?.exportLines ?? '—'} />
           </Card>
         </Col>
       </Row>
@@ -223,9 +243,14 @@ export function WarehousePage() {
                     style={{ marginTop: 12 }}
                     rowKey="id"
                     dataSource={imports}
+                    scroll={{ x: 620 }}
                     columns={[
                       { title: 'Hàng', dataIndex: 'commodityName' },
                       { title: 'Lô', dataIndex: 'batchCode', width: 120 },
+                      { title: 'Hạn dùng', dataIndex: 'expiryDate', width: 145, render: (value?: string) => {
+                        const expired = value && dayjs(value).isValid() && dayjs(value).isBefore(dayjs(), 'day');
+                        return expired ? <Tag color="error">{expiryLabel(value)} · Hết hạn</Tag> : expiryLabel(value);
+                      } },
                       { title: 'SL nhập', dataIndex: 'quantity', width: 90 },
                       { title: 'Tồn', dataIndex: 'stockBalance', width: 80 },
                     ]}
@@ -239,9 +264,12 @@ export function WarehousePage() {
               label: 'Xuất kho',
               children: (
                 <>
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => setExportOpen(true)}>
+                  <Button type="primary" icon={<PlusOutlined />} disabled={availableImports.length === 0}
+                    onClick={() => setExportOpen(true)}>
                     Xuất kho
                   </Button>
+                  {!importsQuery.isLoading && !importsQuery.isError && !availableImports.length
+                    && <p>Không có dòng nhập nào còn tồn để xuất.</p>}
                   <Table
                     style={{ marginTop: 12 }}
                     rowKey="id"
@@ -283,7 +311,8 @@ export function WarehousePage() {
         </Form>
       </Modal>
 
-      <Modal title="Nhập kho" open={importOpen} onCancel={() => setImportOpen(false)} onOk={() => importForm.submit()} confirmLoading={importStock.isPending}>
+      <Modal title="Nhập kho" open={importOpen} okText="Xác nhận nhập" cancelText="Hủy"
+        onCancel={() => setImportOpen(false)} onOk={() => importForm.submit()} confirmLoading={importStock.isPending}>
         <Form form={importForm} layout="vertical" onFinish={(v) => importStock.mutate(v)}>
           <Form.Item name="commodityId" label="Hàng hóa" rules={[{ required: true }]}>
             <Select
@@ -294,26 +323,48 @@ export function WarehousePage() {
             <Select allowClear options={batches.map((b) => ({ value: b.id, label: b.batchCode }))} />
           </Form.Item>
           <Form.Item name="quantity" label="Số lượng" rules={[{ required: true }]}>
-            <InputNumber min={1} style={{ width: '100%' }} />
+            <InputNumber min={1} precision={0} style={{ width: '100%' }} />
+          </Form.Item>
+          <Form.Item name="expiryDate" label="Hạn dùng (nếu có)">
+            <DatePicker format="DD/MM/YYYY" className="workflow-full-width" />
           </Form.Item>
         </Form>
       </Modal>
 
-      <Modal title="Xuất kho" open={exportOpen} onCancel={() => setExportOpen(false)} onOk={() => exportForm.submit()} confirmLoading={exportStock.isPending}>
+      <Modal title="Xuất kho" open={exportOpen} okText="Xác nhận xuất" cancelText="Hủy"
+        onCancel={() => setExportOpen(false)} onOk={() => exportForm.submit()} confirmLoading={exportStock.isPending}
+        okButtonProps={{ disabled: exceedsStock }}>
         <Form form={exportForm} layout="vertical" onFinish={(v) => exportStock.mutate(v)}>
-          <Form.Item name="importId" label="Dòng nhập" rules={[{ required: true }]}>
+          <Form.Item name="importId" label="Hàng hóa và lô xuất" rules={[{ required: true }]}>
             <Select
-              options={imports
-                .filter((i) => (i.stockBalance ?? 0) > 0)
-                .map((i) => ({
-                  value: i.id,
-                  label: `${i.commodityName} (tồn ${i.stockBalance})`,
-                }))}
+              showSearch optionFilterProp="label" placeholder="Chọn dòng nhập còn hàng"
+              options={availableImports.map(i => ({
+                value: i.id,
+                label: `${i.commodityName || 'Hàng hóa'} · Lô ${i.batchCode || '—'} · Tồn ${i.stockBalance} · ${expiryLabel(i.expiryDate)} · #${i.id}`,
+              }))}
             />
           </Form.Item>
-          <Form.Item name="quantity" label="Số lượng" rules={[{ required: true }]}>
-            <InputNumber min={1} style={{ width: '100%' }} />
+          <Form.Item name="quantity" label="Số lượng" dependencies={['importId']} rules={[
+            { required: true },
+            ({ getFieldValue }) => ({
+              validator: (_, quantity?: number) => {
+                const stock = availableImports.find(i => i.id === getFieldValue('importId'));
+                return quantity != null && stock && quantity > (stock.stockBalance ?? 0)
+                  ? Promise.reject(new Error('Số lượng xuất vượt tồn kho khả dụng.')) : Promise.resolve();
+              },
+            }),
+          ]}>
+            <InputNumber min={1} precision={0} style={{ width: '100%' }} />
           </Form.Item>
+          {selectedImport && (
+            <dl className="workflow-stock-summary">
+              <div><dt>Mã lô</dt><dd>{selectedImport.batchCode || '—'}</dd></div>
+              <div><dt>Hạn dùng</dt><dd>{expiryLabel(selectedImport.expiryDate)}</dd></div>
+              <div><dt>Tồn khả dụng</dt><dd>{selectedBalance}</dd></div>
+              <div><dt>Còn lại sau xuất</dt><dd>{exportQuantity != null && !exceedsStock ? selectedBalance - exportQuantity : '—'}</dd></div>
+            </dl>
+          )}
+          {exceedsStock && <Alert showIcon type="error" message="Số lượng xuất vượt tồn kho khả dụng." />}
           <Form.Item name="note" label="Ghi chú">
             <Input />
           </Form.Item>

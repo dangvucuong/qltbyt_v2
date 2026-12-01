@@ -1,20 +1,22 @@
-import { Button, Card, Col, DatePicker, Form, Input, Row, Select, Space, Table, Tag, message } from 'antd';
+import { Alert, Button, Card, Col, DatePicker, Form, Input, Row, Segmented, Select, Space, Table, message } from 'antd';
 import {
   DownloadOutlined,
   TagsOutlined,
 } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import axiosClient from '@/api/axiosClient';
 import type { ApiResponse, PagedResult } from '@/types/api';
 import type { EventListItem } from '@/types/events';
 import { PageHeader } from '@/components/PageHeader';
+import { StatusTag } from '@/components/StatusTag';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { useAuthStore } from '@/store/authStore';
 import { ResolveEventModal } from '@/components/ResolveEventModal';
 import { EventKeywordsModal } from '@/components/EventKeywordsModal';
+import { userMessage } from '@/utils/userMessage';
 
 const EVENT_TYPES = [
   { value: 1, label: 'Báo hỏng' },
@@ -33,6 +35,7 @@ type EventFilterForm = {
 };
 
 type AppliedEventFilters = {
+  deviceId?: number;
   deviceCode?: string;
   deviceName?: string;
   typeId?: number;
@@ -57,13 +60,23 @@ async function downloadFile(path: string, filename: string) {
 export function EventListPage() {
   const user = useAuthStore((s) => s.user);
   const canResolve = user?.role === 'Admin' || user?.role === 'Technician';
+  const [searchParams] = useSearchParams();
+  const linkedCode = searchParams.get('deviceCode')?.trim() || undefined;
+  const linkedId = Number(searchParams.get('deviceId'));
+  const linkedStatus = Number(searchParams.get('statusId'));
   const queryClient = useQueryClient();
   const [form] = Form.useForm();
   const [resolveEvent, setResolveEvent] = useState<EventListItem | null>(null);
   const [keywordsOpen, setKeywordsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [page, setPage] = useState(1);
-  const [applied, setApplied] = useState<AppliedEventFilters>(EMPTY_FILTERS);
+  const [applied, setApplied] = useState<AppliedEventFilters>(() => ({
+    deviceCode: linkedCode,
+    deviceId: linkedId > 0 ? linkedId : undefined,
+    statusId: linkedStatus === 1 || linkedStatus === 2
+      ? linkedStatus
+      : canResolve && !linkedCode && linkedId <= 0 ? 1 : undefined,
+  }));
   const pageSize = 20;
 
   const eventsQuery = useQuery({
@@ -73,7 +86,8 @@ export function EventListPage() {
         page: String(page),
         pageSize: String(pageSize),
       });
-      if (applied.deviceCode) params.set('deviceCode', applied.deviceCode);
+      if (applied.deviceId) params.set('deviceId', String(applied.deviceId));
+      else if (applied.deviceCode) params.set('deviceCode', applied.deviceCode);
       if (applied.deviceName) params.set('deviceName', applied.deviceName);
       if (applied.typeId) params.set('typeId', String(applied.typeId));
       if (applied.content) params.set('content', applied.content);
@@ -89,9 +103,11 @@ export function EventListPage() {
 
   const applyFilters = (values: EventFilterForm) => {
     const range = values.eventRange;
+    const deviceCode = values.deviceCode?.trim() || undefined;
     setPage(1);
     setApplied({
-      deviceCode: values.deviceCode?.trim() || undefined,
+      deviceCode,
+      deviceId: deviceCode && deviceCode === linkedCode && linkedId > 0 ? linkedId : undefined,
       deviceName: values.deviceName?.trim() || undefined,
       typeId: values.typeId,
       content: values.content?.trim() || undefined,
@@ -102,7 +118,8 @@ export function EventListPage() {
   };
 
   const clearFilters = () => {
-    form.resetFields();
+    form.setFieldsValue({ deviceCode: '', deviceName: '', typeId: undefined,
+      content: '', statusId: undefined, eventRange: null });
     setPage(1);
     setApplied(EMPTY_FILTERS);
   };
@@ -122,7 +139,7 @@ export function EventListPage() {
       setResolveEvent(null);
       queryClient.invalidateQueries({ queryKey: ['events'] });
     },
-    onError: () => message.error('Xử lý thất bại'),
+    onError: error => message.error(userMessage(error, 'Không lưu được kết quả xử lý. Vui lòng thử lại.')),
   });
 
   const handleExport = async () => {
@@ -130,8 +147,8 @@ export function EventListPage() {
     try {
       await downloadFile('/api/reports/events/export', 'Su-co-yeu-cau.xlsx');
       message.success('Đã xuất Excel sự cố');
-    } catch {
-      message.error('Xuất Excel thất bại');
+    } catch (error) {
+      message.error(userMessage(error, 'Không xuất được tệp Excel.'));
     } finally {
       setExporting(false);
     }
@@ -140,7 +157,7 @@ export function EventListPage() {
   const data = eventsQuery.data;
 
   return (
-    <div>
+    <div className="events-workspace">
       <PageHeader
         title="Sự cố & yêu cầu"
         subtitle="Theo dõi báo hỏng và xử lý"
@@ -157,14 +174,27 @@ export function EventListPage() {
               loading={exporting}
               onClick={handleExport}
             >
-              Xuất Excel
+            Xuất toàn bộ Excel
             </Button>
           </Space>
         }
       />
       <Card className="app-card">
+        <Segmented className="device-section-selector" aria-label="Trạng thái sự cố"
+          options={[
+            { label: 'Tất cả', value: 0 },
+            { label: 'Chờ xử lý', value: 1 },
+            { label: 'Đã xử lý / chuyển giao', value: 2 },
+          ]}
+          value={applied.statusId ?? 0}
+          onChange={(value) => {
+            const statusId = value || undefined;
+            form.setFieldValue('statusId', statusId);
+            applyFilters(form.getFieldsValue());
+          }} />
         <Form
           form={form}
+          initialValues={applied}
           layout="vertical"
           style={{ marginBottom: 8 }}
           onFinish={applyFilters}
@@ -225,13 +255,17 @@ export function EventListPage() {
             </Col>
           </Row>
         </Form>
-        {eventsQuery.isLoading ? (
+        {eventsQuery.isError ? (
+          <Alert showIcon type="error" message={userMessage(eventsQuery.error, 'Không tải được danh sách sự cố.')}
+            action={<Button size="small" onClick={() => eventsQuery.refetch()}>Thử lại</Button>} />
+        ) : eventsQuery.isLoading ? (
           <LoadingCenter />
         ) : (
           <Table
             rowKey="id"
             size="middle"
             dataSource={data?.items ?? []}
+            locale={{ emptyText: applied.statusId === 1 ? 'Không có sự cố chờ xử lý phù hợp' : 'Không có sự cố hoặc yêu cầu phù hợp' }}
             scroll={{ x: 900, y: 520 }}
             pagination={{
               current: page,
@@ -280,7 +314,7 @@ export function EventListPage() {
                 title: 'Trạng thái',
                 width: 100,
                 render: (_, r) => (
-                  <Tag color={r.statusId === 2 ? 'green' : 'orange'}>{r.statusName}</Tag>
+                  <StatusTag label={r.statusName} tone={r.statusId === 1 ? 'warning' : r.statusId === 2 ? 'success' : undefined} />
                 ),
               },
               {

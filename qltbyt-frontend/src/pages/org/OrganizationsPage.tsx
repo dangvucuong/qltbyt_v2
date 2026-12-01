@@ -7,6 +7,8 @@ import type { ApiResponse, MasterItem, OrganizationItem } from '@/types/api';
 import type { OrganizationDetail } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
+import { QueryFailure } from '@/components/QueryFailure';
+import { userMessage } from '@/utils/userMessage';
 
 type FormValues = {
   name: string;
@@ -54,10 +56,7 @@ export function OrganizationsPage() {
       form.resetFields();
       queryClient.invalidateQueries({ queryKey: ['organizations'] });
     },
-    onError: (err: { response?: { data?: { message?: string; errors?: string[] } } }) => {
-      const data = err.response?.data;
-      message.error(data?.errors?.[0] ?? data?.message ?? 'Lưu thất bại');
-    },
+    onError: err => message.error(userMessage(err, 'Không lưu được đơn vị.')),
   });
 
   const deleteMutation = useMutation({
@@ -66,12 +65,11 @@ export function OrganizationsPage() {
       message.success('Đã xóa đơn vị');
       queryClient.invalidateQueries({ queryKey: ['organizations'] });
     },
-    onError: (err: { response?: { data?: { message?: string } } }) => {
-      message.error(err.response?.data?.message ?? 'Xóa thất bại');
-    },
+    onError: err => message.error(userMessage(err, 'Không xóa được đơn vị.')),
   });
 
   const openEdit = async (row: OrganizationItem) => {
+    try {
     setEditing(row);
     const res = await axiosClient.get<ApiResponse<OrganizationDetail>>(`/api/organizations/${row.id}`);
     const detail = res.data.data;
@@ -84,6 +82,10 @@ export function OrganizationsPage() {
       taxCode: detail?.taxCode,
     });
     setOpen(true);
+    } catch (error) {
+      setEditing(null);
+      message.error(userMessage(error, 'Không tải được thông tin đơn vị. Bấm Sửa để thử lại.'));
+    }
   };
 
   if (listQuery.isLoading) return <LoadingCenter />;
@@ -108,6 +110,8 @@ export function OrganizationsPage() {
         }
       />
       <Card className="app-card">
+        {listQuery.isError ? <QueryFailure error={listQuery.error} fallback="Không tải được danh sách đơn vị."
+          onRetry={() => listQuery.refetch()} loading={listQuery.isFetching} /> : (
         <Table
           rowKey="id"
           dataSource={listQuery.data ?? []}
@@ -129,7 +133,7 @@ export function OrganizationsPage() {
               ),
             },
           ]}
-        />
+        />)}
       </Card>
       <Modal
         open={open}

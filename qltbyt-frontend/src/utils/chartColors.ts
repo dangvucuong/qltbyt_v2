@@ -1,3 +1,6 @@
+import { brand } from '@/theme/appTheme';
+import { statusTone } from '@/theme/statusTone';
+
 /**
  * Màu biểu đồ: hai mục cạnh nhau cách nhau ~137° trên vòng màu,
  * nên không bị hai cột liền kề cùng một họ xanh / đỏ.
@@ -75,53 +78,15 @@ export function colorAt(index: number): string {
 
 /** Hai đại lượng khác tính chất: số lượng và giá trị. */
 export const MEASURE_COLORS = {
-  count: '#1D4ED8',
-  value: '#EA580C',
+  count: brand.primary,
+  value: '#7652A0',
 } as const;
 
-/**
- * Trạng thái theo tính chất. Mỗi tên một màu, các tính chất khác nhau không cùng sắc.
- * Quy tắc dài hơn được xét trước để "không hoạt động" không ăn mất "hoạt động".
- */
-const STATUS_RULES: { test: RegExp; color: string }[] = [
-  { test: /không hoạt|báo hỏng|\bhỏng\b/i, color: '#DC2626' },
-  { test: /cần sửa/i, color: '#D97706' },
-  { test: /chưa sử dụng|chưa đưa/i, color: '#64748B' },
-  { test: /đang hoạt/i, color: '#15803D' },
-  { test: /đang sử dụng/i, color: '#1D4ED8' },
-  { test: /đề nghị kiểm tra/i, color: '#0891B2' },
-  { test: /yêu cầu khác/i, color: '#7C3AED' },
-  { test: /sửa chữa/i, color: '#C2410C' },
-  { test: /kiểm định/i, color: '#0E7490' },
-  { test: /hiệu chuẩn/i, color: '#4F46E5' },
-  { test: /bảo trì/i, color: '#A16207' },
-  { test: /bảo hành/i, color: '#DB2777' },
-  { test: /^mới$/i, color: '#65A30D' },
-  { test: /đang xử lý/i, color: '#C026D3' },
-  { test: /đã xử lý/i, color: '#0F766E' },
-  { test: /đang thực hiện/i, color: '#0369A1' },
-  { test: /đã thực hiện/i, color: '#854D0E' },
-];
-
-function nextFreeColor(used: Set<string>, cursor: { value: number }): string {
-  let color = colorAt(cursor.value);
-  while (used.has(color)) {
-    cursor.value += 1;
-    color = colorAt(cursor.value);
-  }
-  cursor.value += 1;
-  return color;
-}
-
-/** Mỗi nhãn một màu. Trạng thái đã biết giữ màu theo tính chất; còn lại lấy sắc kế tiếp chưa dùng. */
+/** Trạng thái dùng cùng quy ước với nhãn trên hồ sơ; nhóm loại dùng các sắc riêng. */
 export function colorsForLabels(labels: string[], byNature = false): string[] {
-  const used = new Set<string>();
-  const cursor = { value: 0 };
-  return labels.map((label) => {
-    const text = label.trim();
-    const preset = byNature ? STATUS_RULES.find((rule) => rule.test.test(text))?.color : undefined;
-    const color = preset && !used.has(preset) ? preset : nextFreeColor(used, cursor);
-    used.add(color);
-    return color;
+  return labels.map((label, index) => {
+    if (!byNature) return colorAt(index);
+    const tone = statusTone(label);
+    return tone === 'danger' ? brand.error : brand[tone];
   });
 }
