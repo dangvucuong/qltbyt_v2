@@ -1,6 +1,7 @@
 import { Button, Form, Input, List, Modal, Space, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosClient from '@/api/axiosClient';
+import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse } from '@/types/api';
 
 type KeywordItem = { id: number; keyword: string };
@@ -37,7 +38,7 @@ export function EventKeywordsModal({ open, onClose }: Props) {
       queryClient.invalidateQueries({ queryKey: ['event-keywords'] });
       queryClient.invalidateQueries({ queryKey: ['master-event-keywords'] });
     },
-    onError: (err: Error) => message.error(err.message || 'Thêm từ khóa thất bại'),
+    onError: (err: unknown) => message.error(userMessage(err, 'Thêm từ khóa thất bại')),
   });
 
   return (

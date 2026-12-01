@@ -33,10 +33,14 @@ export function PersonnelPage() {
 
   const saveMutation = useMutation({
     mutationFn: async (values: Partial<PersonnelItem>) => {
+      const payload = {
+        ...values,
+        organizationId: values.organizationId ?? null,
+      };
       if (editing) {
-        await axiosClient.put(`/api/personnel/${editing.id}`, values);
+        await axiosClient.put(`/api/personnel/${editing.id}`, payload);
       } else {
-        await axiosClient.post('/api/personnel', values);
+        await axiosClient.post('/api/personnel', payload);
       }
     },
     onSuccess: () => {
@@ -46,7 +50,10 @@ export function PersonnelPage() {
       form.resetFields();
       queryClient.invalidateQueries({ queryKey: ['personnel'] });
     },
-    onError: () => message.error('Lưu thất bại'),
+    onError: (err: { response?: { data?: { message?: string; errors?: string[] } } }) => {
+      const data = err.response?.data;
+      message.error(data?.errors?.[0] ?? data?.message ?? 'Lưu thất bại');
+    },
   });
 
   const deleteMutation = useMutation({
@@ -138,7 +145,11 @@ export function PersonnelPage() {
           <Form.Item name="phone" label="Điện thoại">
             <Input />
           </Form.Item>
-          <Form.Item name="email" label="Email">
+          <Form.Item
+            name="email"
+            label="Email"
+            rules={[{ type: 'email', message: 'Email không đúng định dạng' }]}
+          >
             <Input />
           </Form.Item>
         </Form>

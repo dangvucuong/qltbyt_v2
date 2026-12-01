@@ -64,8 +64,8 @@ export function SystemLogsPage() {
       search: search.trim(),
       userId,
       deviceId,
-      from: range?.[0] ? range[0].startOf('day').toISOString() : null,
-      to: range?.[1] ? range[1].startOf('day').toISOString() : null,
+      from: range?.[0] ? range[0].format('YYYY-MM-DD') : null,
+      to: range?.[1] ? range[1].format('YYYY-MM-DD') : null,
     });
   };
 

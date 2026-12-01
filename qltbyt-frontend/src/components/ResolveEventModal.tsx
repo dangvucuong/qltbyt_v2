@@ -2,6 +2,7 @@ import { Button, Form, Input, InputNumber, List, Modal, Upload, message } from '
 import { UploadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosClient from '@/api/axiosClient';
+import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse } from '@/types/api';
 import type { EventListItem } from '@/types/events';
 import { apiUrl } from '@/utils/apiBase';
@@ -51,14 +52,14 @@ export function ResolveEventModal({ open, event, loading, onClose, onSubmit }: P
         fd,
         { headers: { 'Content-Type': 'multipart/form-data' } },
       );
-      if (!res.data.success) throw new Error(res.data.message || 'Upload thất bại');
+      if (!res.data.success) throw new Error(res.data.message || 'Tải tệp thất bại');
       return res.data.data!;
     },
     onSuccess: () => {
       message.success('Đã lưu file báo cáo sự cố');
       queryClient.invalidateQueries({ queryKey: ['event-files', event?.id] });
     },
-    onError: (err: Error) => message.error(err.message || 'Upload thất bại'),
+    onError: (err: unknown) => message.error(userMessage(err, 'Tải tệp thất bại')),
   });
 
   const customUpload = async (options: {
@@ -72,7 +73,7 @@ export function ResolveEventModal({ open, event, loading, onClose, onSubmit }: P
       await uploadMutation.mutateAsync(file);
       options.onSuccess?.({});
     } catch (e) {
-      options.onError?.(e instanceof Error ? e : new Error('Upload thất bại'));
+      options.onError?.(e instanceof Error ? e : new Error('Tải tệp thất bại'));
     }
   };
 
@@ -115,7 +116,7 @@ export function ResolveEventModal({ open, event, loading, onClose, onSubmit }: P
         </Form.Item>
       </Form>
 
-      <div style={{ marginBottom: 8, fontWeight: 500 }}>File báo cáo sự cố</div>
+      <div style={{ marginBottom: 8, fontWeight: 500 }}>Tệp báo cáo sự cố</div>
       <Upload
         customRequest={customUpload}
         showUploadList={false}
@@ -123,7 +124,7 @@ export function ResolveEventModal({ open, event, loading, onClose, onSubmit }: P
         disabled={!event?.id || uploadMutation.isPending}
       >
         <Button icon={<UploadOutlined />} loading={uploadMutation.isPending}>
-          Chọn file báo cáo (BAO_CAO_SU_CO)
+          Chọn tệp báo cáo
         </Button>
       </Upload>
       <List
@@ -131,7 +132,7 @@ export function ResolveEventModal({ open, event, loading, onClose, onSubmit }: P
         style={{ marginTop: 12 }}
         loading={filesQuery.isLoading}
         dataSource={filesQuery.data ?? []}
-        locale={{ emptyText: 'Chưa có file sự cố' }}
+        locale={{ emptyText: 'Chưa có tệp sự cố' }}
         renderItem={(item) => (
           <List.Item
             actions={[

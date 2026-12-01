@@ -73,7 +73,9 @@ public class DeviceEventService : IDeviceEventService
         if (!string.IsNullOrWhiteSpace(query.Content))
         {
             var content = query.Content.Trim();
-            queryable = queryable.Where(e => e.Content != null && e.Content.Contains(content));
+            queryable = queryable.Where(e =>
+                (e.Content != null && e.Content.Contains(content)) ||
+                (e.ResolutionContent != null && e.ResolutionContent.Contains(content)));
         }
 
         if (query.FromDate.HasValue)
@@ -95,6 +97,7 @@ public class DeviceEventService : IDeviceEventService
             queryable = queryable.Where(e =>
                 (idTerm.HasValue && e.DeviceId == idTerm.Value) ||
                 (e.Content != null && e.Content.Contains(term)) ||
+                (e.ResolutionContent != null && e.ResolutionContent.Contains(term)) ||
                 (e.Device != null && e.Device.DeviceCode != null && e.Device.DeviceCode.Contains(term)) ||
                 (e.Device != null && e.Device.IdentityCode != null && e.Device.IdentityCode.Contains(term)) ||
                 (e.Device != null && e.Device.Name != null && e.Device.Name.Contains(term)));
@@ -126,11 +129,15 @@ public class DeviceEventService : IDeviceEventService
         return await MapDetailAsync(entity);
     }
 
-    public async Task<EventDetailDto> CreateForDeviceAsync(int deviceId, CreateDeviceEventRequest request)
+    public async Task<EventDetailDto> CreateForDeviceAsync(
+        int deviceId,
+        CreateDeviceEventRequest request,
+        int statusId = 1,
+        bool notifyCreated = true)
     {
         var device = await _context.Devices.AsNoTracking().FirstOrDefaultAsync(d => d.Id == deviceId);
         if (device is null || !IsDeviceAllowed(device))
-            throw new InvalidOperationException("Kh\u00f4ng t\u00ecm th\u1ea5y thi\u1ebft b\u1ecb ho\u1eb7c kh\u00f4ng c\u00f3 quy\u1ec1n.");
+            throw new InvalidOperationException("Không tìm thấy thiết bị hoặc không có quyền.");
 
         var entity = new DeviceEvent
         {
@@ -139,7 +146,7 @@ public class DeviceEventService : IDeviceEventService
             Content = request.Content.Trim(),
             Keyword = request.Keyword?.Trim(),
             EventDateTime = DateTime.Now,
-            StatusId = 1,
+            StatusId = statusId,
             AccountUsername = _currentUser.UserId.HasValue
                 ? await _context.UserAccounts.Where(u => u.Id == _currentUser.UserId).Select(u => u.Username).FirstOrDefaultAsync()
                 : null
@@ -149,21 +156,20 @@ public class DeviceEventService : IDeviceEventService
         await _context.SaveChangesAsync();
 
         await _audit.WriteAsync(_currentUser.UserId,
-            $"T\u1ea1o y\u00eau c\u1ea7u/s\u1ef1 c\u1ed1 thi\u1ebft b\u1ecb ID={deviceId}", deviceId);
+            $"Tạo yêu cầu/sự cố thiết bị ID={deviceId}", deviceId);
 
-        if (_currentUser.UserId.HasValue)
+        if (notifyCreated && _currentUser.UserId.HasValue)
         {
             var notifyUserIds = await _context.UserAccounts
                 .Where(u => u.Admin == 1 || u.AccountType == 0 || u.AccountType == 1 || u.AccountType == 2)
                 .Select(u => u.Id).ToListAsync();
             await _notifications.NotifyUsersAsync(
-                "Y\u00eau c\u1ea7u thi\u1ebft b\u1ecb m\u1edfi",
+                "Yêu cầu thiết bị mới",
                 request.Content.Trim(),
                 _currentUser.UserId.Value,
                 notifyUserIds);
+            await _incidentAlerts.SendIncidentCreatedAsync(deviceId, request.Content.Trim());
         }
-
-        await _incidentAlerts.SendIncidentCreatedAsync(deviceId, request.Content.Trim());
 
         entity.Device = device;
         return await MapDetailAsync(entity);
@@ -176,7 +182,7 @@ public class DeviceEventService : IDeviceEventService
             return null;
 
         entity.StatusId = 2;
-        entity.Content = request.ResolutionContent.Trim();
+        entity.ResolutionContent = request.ResolutionContent.Trim();
         entity.Cost = request.Cost;
         entity.ManagerUserId = _currentUser.UserId;
         entity.EventDateTime = DateTime.Now;
@@ -335,9 +341,10 @@ public class DeviceEventService : IDeviceEventService
         TypeId = e.TypeId,
         TypeName = DeviceEventLabels.GetTypeName(e.TypeId),
         Content = e.Content,
+        ResolutionContent = e.ResolutionContent,
         EventDateTime = e.EventDateTime,
         StatusId = e.StatusId,
-        StatusName = DeviceEventLabels.GetStatusName(e.StatusId),
+        StatusName = DeviceEventLabels.GetStatusName(e.StatusId, e.TypeId),
         Keyword = e.Keyword,
         Cost = e.Cost,
         AccountUsername = e.AccountUsername
@@ -356,9 +363,10 @@ public class DeviceEventService : IDeviceEventService
             TypeId = e.TypeId,
             TypeName = DeviceEventLabels.GetTypeName(e.TypeId),
             Content = e.Content,
+            ResolutionContent = e.ResolutionContent,
             EventDateTime = e.EventDateTime,
             StatusId = e.StatusId,
-            StatusName = DeviceEventLabels.GetStatusName(e.StatusId),
+            StatusName = DeviceEventLabels.GetStatusName(e.StatusId, e.TypeId),
             Keyword = e.Keyword,
             Cost = e.Cost,
             AccountUsername = e.AccountUsername,

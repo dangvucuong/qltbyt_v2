@@ -59,6 +59,54 @@ public class DevicesControllerIntegrationTests : IClassFixture<WebApplicationFac
     }
 
     [Fact]
+    public async Task GetDevices_Search_By_Saved_Qr_Or_Nfc_Returns_That_Device()
+    {
+        var client = await CreateAuthenticatedClientAsync();
+        var listResp = await client.GetAsync("/api/devices?page=1&pageSize=1");
+        var listBody = await listResp.Content.ReadFromJsonAsync<ApiResponse<PagedResult<DeviceListDto>>>();
+        var deviceId = listBody!.Data!.Items.First().Id;
+
+        var detailResp = await client.GetAsync($"/api/devices/{deviceId}");
+        var detail = (await detailResp.Content.ReadFromJsonAsync<ApiResponse<DeviceDetailDto>>())!.Data!;
+        var original = detail.Codes.FirstOrDefault();
+
+        var token = Guid.NewGuid().ToString("N")[..10];
+        var qr = "QR-" + token;
+        var nfc = "NFC-" + token;
+        try
+        {
+            var put = await client.PutAsJsonAsync($"/api/devices/{deviceId}/qr", new UpdateDeviceQrRequest
+            {
+                QrCode = "  " + qr + "  ",
+                Nfc = "  " + nfc + "  "
+            });
+            Assert.Equal(HttpStatusCode.OK, put.StatusCode);
+
+            var byQr = await client.GetFromJsonAsync<ApiResponse<PagedResult<DeviceListDto>>>(
+                "/api/devices?search=" + Uri.EscapeDataString(qr));
+            Assert.Equal(1, byQr!.Data!.TotalCount);
+            Assert.Equal(deviceId, byQr.Data.Items[0].Id);
+
+            var byNfc = await client.GetFromJsonAsync<ApiResponse<PagedResult<DeviceListDto>>>(
+                "/api/devices?search=" + Uri.EscapeDataString(nfc));
+            Assert.Equal(1, byNfc!.Data!.TotalCount);
+            Assert.Equal(deviceId, byNfc.Data.Items[0].Id);
+
+            var prefix = await client.GetFromJsonAsync<ApiResponse<PagedResult<DeviceListDto>>>(
+                "/api/devices?search=" + Uri.EscapeDataString(qr[..6]));
+            Assert.DoesNotContain(prefix!.Data!.Items, item => item.Id == deviceId);
+        }
+        finally
+        {
+            await client.PutAsJsonAsync($"/api/devices/{deviceId}/qr", new UpdateDeviceQrRequest
+            {
+                QrCode = original?.QrCode ?? string.Empty,
+                Nfc = original?.Nfc ?? string.Empty
+            });
+        }
+    }
+
+    [Fact]
     public async Task PostDevice_Invalid_Returns_400_With_Errors()
     {
         var client = await CreateAuthenticatedClientAsync();

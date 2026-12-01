@@ -249,6 +249,7 @@ CREATE TABLE [dbo].[LogThietbi](
 	[MaTB] [int] NULL,
 	[Loai] [int] NULL,
 	[Noidung] [nvarchar](500) COLLATE Latin1_General_CI_AS NULL,
+	[NoidungXuly] [nvarchar](500) COLLATE Latin1_General_CI_AS NULL,
 	[Ngaygio] [datetime] NULL,
 	[NguoiQL] [int] NULL,
 	[Taikhoan] [nvarchar](50) COLLATE Latin1_General_CI_AS NULL,

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using QLTBYT.API.Data;
+using QLTBYT.API.Helpers;
 using QLTBYT.API.Models.Domain;
 using QLTBYT.API.Models.DTOs.Bidding;
 using QLTBYT.API.Models.DTOs.Device;
@@ -45,9 +46,16 @@ public class BiddingService : IBiddingService
         if (string.IsNullOrWhiteSpace(request.PackageCode))
             throw new InvalidOperationException("Mã gói thầu là bắt buộc.");
 
+        var packageCode = request.PackageCode.Trim();
+        var existingCodes = await _context.BiddingPackages.AsNoTracking()
+            .Select(b => b.PackageCode)
+            .ToListAsync();
+        if (existingCodes.Any(code => BiddingPackageCodeRules.IsSame(code, packageCode)))
+            throw new InvalidOperationException(BiddingPackageCodeRules.DuplicateMessage);
+
         var entity = new BiddingPackage
         {
-            PackageCode = request.PackageCode.Trim(),
+            PackageCode = packageCode,
             Name = request.Name?.Trim(),
             Status = request.Status?.Trim(),
             WinningVendor = request.WinningVendor?.Trim(),
@@ -97,7 +105,9 @@ public class BiddingService : IBiddingService
             {
                 Id = d.Id,
                 DeviceCode = d.DeviceCode ?? d.Id.ToString(),
-                Name = d.Name
+                Name = d.Name,
+                OrganizationId = d.OrganizationId,
+                OrganizationName = d.Organization != null ? d.Organization.Name : null
             })
             .ToListAsync();
     }

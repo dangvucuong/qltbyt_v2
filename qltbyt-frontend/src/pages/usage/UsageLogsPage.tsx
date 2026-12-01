@@ -4,10 +4,12 @@ import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axiosClient from '@/api/axiosClient';
+import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse, DeviceListItem, PagedResult } from '@/types/api';
 import type { CreateUsageLogPayload, UsageLogItem } from '@/types/phase2';
 import { PageHeader } from '@/components/PageHeader';
 import { useAuthStore } from '@/store/authStore';
+import { requireHoursOrSessionsRule, USAGE_LOG_PARTIAL_HINT } from '@/utils/usageLogForm';
 
 function formatLogDate(value?: string) {
   if (!value) return '—';
@@ -85,7 +87,7 @@ export function UsageLogsPage() {
       createForm.setFieldsValue({ inputDate: dayjs() });
       queryClient.invalidateQueries({ queryKey: ['usage-logs'] });
     },
-    onError: () => message.error('Ghi nhật ký thất bại'),
+    onError: (err: unknown) => message.error(userMessage(err, 'Ghi nhật ký thất bại')),
   });
 
   return (
@@ -126,16 +128,22 @@ export function UsageLogsPage() {
             <Form.Item name="inputDate" label="Ngày" rules={[{ required: true }]}>
               <DatePicker format="DD/MM/YYYY" />
             </Form.Item>
-            <Form.Item name="hours" label="Số giờ">
+            <Form.Item
+              name="hours"
+              label="Số giờ"
+              dependencies={['sessions']}
+              rules={[requireHoursOrSessionsRule]}
+            >
               <InputNumber min={0} />
             </Form.Item>
-            <Form.Item name="sessions" label="Số ca">
+            <Form.Item name="sessions" label="Số ca" dependencies={['hours']}>
               <InputNumber min={0} />
             </Form.Item>
             <Button type="primary" htmlType="submit" loading={createMutation.isPending}>
               Ghi
             </Button>
           </Form>
+          <div style={{ marginTop: 8, color: '#64748b', fontSize: 13 }}>{USAGE_LOG_PARTIAL_HINT}</div>
         </Card>
       ) : (
         <Card className="app-card" style={{ marginBottom: 16 }}>

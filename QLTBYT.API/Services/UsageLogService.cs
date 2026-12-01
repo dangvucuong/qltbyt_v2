@@ -93,13 +93,21 @@ public class UsageLogService : IUsageLogService
         var entity = candidates.FirstOrDefault(l =>
             l.DeviceCode != null && lookupKeys.Contains(l.DeviceCode.Trim()));
 
+        // Null = không gửi trường đó. Cả hai null thì từ chối trước khi ghi đè dòng đã có.
+        var merged = UsageLogMerge.Apply(
+            entity?.Hours,
+            entity?.Sessions,
+            request.Hours,
+            request.Sessions,
+            entity is null);
+
         if (entity is null)
         {
             entity = new UsageLog
             {
                 DeviceCode = storageKey,
-                Hours = request.Hours,
-                Sessions = request.Sessions,
+                Hours = merged.Hours,
+                Sessions = merged.Sessions,
                 InputDate = day,
                 UserId = _currentUser.UserId
             };
@@ -109,8 +117,8 @@ public class UsageLogService : IUsageLogService
         }
         else
         {
-            entity.Hours = request.Hours;
-            entity.Sessions = request.Sessions;
+            entity.Hours = merged.Hours;
+            entity.Sessions = merged.Sessions;
             entity.UserId = _currentUser.UserId;
             entity.InputDate = day;
             // Chuẩn hóa khóa cũ → ID nếu trước đó còn lưu MaTB.

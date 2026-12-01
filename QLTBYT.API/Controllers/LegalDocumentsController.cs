@@ -8,7 +8,8 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/legal-documents")]
-[Authorize(Policy = "AllUsers")]
+// Cùng quyền menu Hồ sơ pháp lý: ban lãnh đạo và tổ kho. Nhân viên khoa không xem danh sách.
+[Authorize(Policy = "TechnicianAndAbove")]
 public class LegalDocumentsController : ControllerBase
 {
     private readonly ILegalDocumentService _legalService;
@@ -35,21 +36,33 @@ public class LegalDocumentsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = "TechnicianAndAbove")]
     public async Task<ActionResult<ApiResponse<LegalDocumentDto>>> Create([FromBody] CreateLegalDocumentRequest request)
     {
-        var item = await _legalService.CreateAsync(request);
-        return Ok(ApiResponse<LegalDocumentDto>.CreateSuccess(item, "Thêm hồ sơ pháp lý thành công."));
+        try
+        {
+            var item = await _legalService.CreateAsync(request);
+            return Ok(ApiResponse<LegalDocumentDto>.CreateSuccess(item, "Thêm hồ sơ pháp lý thành công."));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<LegalDocumentDto>.CreateFail(ex.Message));
+        }
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Policy = "TechnicianAndAbove")]
     public async Task<ActionResult<ApiResponse<LegalDocumentDto>>> Update(int id, [FromBody] UpdateLegalDocumentRequest request)
     {
-        var item = await _legalService.UpdateAsync(id, request);
-        if (item is null)
-            return NotFound(ApiResponse<LegalDocumentDto>.CreateFail("Không tìm thấy hồ sơ pháp lý."));
-        return Ok(ApiResponse<LegalDocumentDto>.CreateSuccess(item, "Cập nhật hồ sơ thành công."));
+        try
+        {
+            var item = await _legalService.UpdateAsync(id, request);
+            if (item is null)
+                return NotFound(ApiResponse<LegalDocumentDto>.CreateFail("Không tìm thấy hồ sơ pháp lý."));
+            return Ok(ApiResponse<LegalDocumentDto>.CreateSuccess(item, "Cập nhật hồ sơ thành công."));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<LegalDocumentDto>.CreateFail(ex.Message));
+        }
     }
 
     [HttpDelete("{id:int}")]

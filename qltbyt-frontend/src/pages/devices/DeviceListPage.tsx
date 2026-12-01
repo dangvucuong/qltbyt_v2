@@ -15,6 +15,7 @@ import type { BiddingPackageItem } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
 import { useAuthStore } from '@/store/authStore';
 import { toOrgSelectOptions } from '@/utils/organizationOptions';
+import { userMessage } from '@/utils/userMessage';
 
 function statusTagColor(name?: string) {
   if (!name) return 'default';
@@ -115,11 +116,11 @@ export function DeviceListPage() {
       });
     },
     onSuccess: () => {
-      message.success('Import thiết bị từ Excel thành công');
+      message.success('Nhập thiết bị từ Excel thành công');
       devicesQuery.refetch();
     },
-    onError: (err: { response?: { data?: { message?: string } } }) => {
-      message.error(err.response?.data?.message ?? 'Import thất bại');
+    onError: (err: unknown) => {
+      message.error(userMessage(err, 'Nhập thiết bị từ Excel thất bại'));
     },
   });
 
@@ -140,7 +141,7 @@ export function DeviceListPage() {
                 }}
               >
                 <Button icon={<UploadOutlined />} loading={importMutation.isPending}>
-                  Import Excel
+                  Nhập từ Excel
                 </Button>
               </Upload>
             )}

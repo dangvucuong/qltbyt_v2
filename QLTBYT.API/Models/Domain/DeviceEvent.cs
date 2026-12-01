@@ -19,6 +19,10 @@ public class DeviceEvent
     [Column("Noidung")]
     public string? Content { get; set; }
 
+    /// <summary>Nội dung xử lý, tách khỏi mô tả báo hỏng ban đầu.</summary>
+    [Column("NoidungXuly")]
+    public string? ResolutionContent { get; set; }
+
     [Column("Ngaygio")]
     public DateTime? EventDateTime { get; set; }
 

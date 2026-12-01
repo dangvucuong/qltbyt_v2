@@ -69,6 +69,18 @@ builder.Services.AddHostedService<DeviceExpiryNotificationJob>();
 builder.Services.AddSingleton<JwtHelper>();
 builder.Services.AddHostedService<DevelopmentDataSeeder>();
 
+if (builder.Environment.IsProduction())
+{
+    builder.Services.AddHttpClient(nameof(HospitalLicense), client =>
+        {
+            client.Timeout = TimeSpan.FromSeconds(10);
+            client.MaxResponseContentBufferSize = 16 * 1024;
+        })
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+    builder.Services.AddSingleton<HospitalLicense>();
+    builder.Services.AddHostedService(services => services.GetRequiredService<HospitalLicense>());
+}
+
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -125,7 +137,9 @@ builder.Services.AddControllers()
         {
             var errors = context.ModelState
                 .Where(e => e.Value?.Errors.Count > 0)
-                .SelectMany(e => e.Value!.Errors.Select(x => string.IsNullOrWhiteSpace(x.ErrorMessage) ? "Dữ liệu không hợp lệ." : x.ErrorMessage))
+                .SelectMany(e => e.Value!.Errors.Select(x =>
+                    ModelStateMessage.ToVietnamese(string.IsNullOrWhiteSpace(x.ErrorMessage) ? x.Exception?.Message : x.ErrorMessage)))
+                .Distinct()
                 .ToList();
 
             var response = ApiResponse<object>.CreateFail("Dữ liệu không hợp lệ.", errors);
@@ -181,6 +195,32 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseCors("Frontend");
+if (app.Environment.IsProduction())
+{
+    app.Use(async (context, next) =>
+    {
+        var license = context.RequestServices.GetRequiredService<HospitalLicense>();
+        var path = context.Request.Path;
+        if (HttpMethods.IsGet(context.Request.Method) &&
+            (path == "/api/health" || path == "/api/health/ping"))
+        {
+            await next(context);
+            return;
+        }
+
+        var status = license.GetStatus();
+        var statusRequest = HttpMethods.IsGet(context.Request.Method) && path == "/api/license/status";
+        if (!statusRequest && status == "active")
+        {
+            await next(context);
+            return;
+        }
+
+        context.Response.StatusCode = statusRequest ? StatusCodes.Status200OK : StatusCodes.Status503ServiceUnavailable;
+        context.Response.Headers.CacheControl = "no-store";
+        await context.Response.WriteAsJsonAsync(new { status, installationId = license.InstallationId });
+    });
+}
 app.UseAuthentication();
 app.UseAuthorization();
 

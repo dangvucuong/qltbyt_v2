@@ -226,7 +226,7 @@ export function WarehousePage() {
                     columns={[
                       { title: 'Hàng', dataIndex: 'commodityName' },
                       { title: 'Lô', dataIndex: 'batchCode', width: 120 },
-                      { title: 'SL nhap', dataIndex: 'quantity', width: 90 },
+                      { title: 'SL nhập', dataIndex: 'quantity', width: 90 },
                       { title: 'Tồn', dataIndex: 'stockBalance', width: 80 },
                     ]}
                     pagination={{ pageSize: 10 }}
@@ -249,8 +249,8 @@ export function WarehousePage() {
                     dataSource={exportsQuery.data ?? []}
                     columns={[
                       { title: 'ID nhập', dataIndex: 'importId', width: 100 },
-                      { title: 'SL xuat', dataIndex: 'quantity', width: 90 },
-                      { title: 'Ghi chu', dataIndex: 'note', ellipsis: true },
+                      { title: 'SL xuất', dataIndex: 'quantity', width: 90 },
+                      { title: 'Ghi chú', dataIndex: 'note', ellipsis: true },
                     ]}
                     pagination={{ pageSize: 10 }}
                   />
@@ -314,7 +314,7 @@ export function WarehousePage() {
           <Form.Item name="quantity" label="Số lượng" rules={[{ required: true }]}>
             <InputNumber min={1} style={{ width: '100%' }} />
           </Form.Item>
-          <Form.Item name="note" label="Ghi chu">
+          <Form.Item name="note" label="Ghi chú">
             <Input />
           </Form.Item>
         </Form>

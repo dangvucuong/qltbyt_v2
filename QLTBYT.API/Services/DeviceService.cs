@@ -50,6 +50,7 @@ public partial class DeviceService : IDeviceService
         {
             var term = query.Search.Trim();
             // Nhiều TB legacy không có MaTB — UI hiển thị ID; cho phép tìm theo ID / mã định danh / serial.
+            // QR và NFC khớp đúng nội dung đã lưu ở QuanlyMa, không lấy theo chuỗi con.
             var idTerm = int.TryParse(term, out var parsedId) ? parsedId : (int?)null;
             queryable = queryable.Where(d =>
                 (idTerm.HasValue && d.Id == idTerm.Value) ||
@@ -57,7 +58,10 @@ public partial class DeviceService : IDeviceService
                 (d.DeviceCode != null && d.DeviceCode.Contains(term)) ||
                 (d.IdentityCode != null && d.IdentityCode.Contains(term)) ||
                 (d.Serial != null && d.Serial.Contains(term)) ||
-                (d.ModelCode != null && d.ModelCode.Contains(term)));
+                (d.ModelCode != null && d.ModelCode.Contains(term)) ||
+                d.Codes.Any(c =>
+                    (c.QrCode != null && c.QrCode.Trim() == term) ||
+                    (c.Nfc != null && c.Nfc.Trim() == term)));
         }
 
         if (query.OrganizationId.HasValue)

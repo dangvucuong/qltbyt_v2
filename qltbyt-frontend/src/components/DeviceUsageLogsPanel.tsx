@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
 import { useMemo, useState } from 'react';
 import axiosClient from '@/api/axiosClient';
+import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse } from '@/types/api';
 import type { UsageLogItem } from '@/types/phase2';
+import { requireHoursOrSessionsRule, USAGE_LOG_PARTIAL_HINT } from '@/utils/usageLogForm';
 
 const { RangePicker } = DatePicker;
 
@@ -58,8 +60,8 @@ export function DeviceUsageLogsPanel({ deviceId, canEdit }: DeviceUsageLogsPanel
       queryClient.invalidateQueries({ queryKey: ['device-usage-logs', deviceId] });
       queryClient.invalidateQueries({ queryKey: ['usage-logs'] });
     },
-    onError: (err: { response?: { data?: { message?: string } } }) => {
-      message.error(err.response?.data?.message ?? 'Ghi nhật ký thất bại');
+    onError: (err: unknown) => {
+      message.error(userMessage(err, 'Ghi nhật ký thất bại'));
     },
   });
 
@@ -97,10 +99,15 @@ export function DeviceUsageLogsPanel({ deviceId, canEdit }: DeviceUsageLogsPanel
             >
               <DatePicker format="DD/MM/YYYY" />
             </Form.Item>
-            <Form.Item name="hours" label="Số giờ">
+            <Form.Item
+              name="hours"
+              label="Số giờ"
+              dependencies={['sessions']}
+              rules={[requireHoursOrSessionsRule]}
+            >
               <InputNumber min={0} style={{ width: 100 }} />
             </Form.Item>
-            <Form.Item name="sessions" label="Số ca">
+            <Form.Item name="sessions" label="Số ca" dependencies={['hours']}>
               <InputNumber min={0} style={{ width: 100 }} />
             </Form.Item>
             <Form.Item>
@@ -110,7 +117,7 @@ export function DeviceUsageLogsPanel({ deviceId, canEdit }: DeviceUsageLogsPanel
             </Form.Item>
           </Form>
           <div style={{ marginTop: 8, color: '#64748b', fontSize: 13 }}>
-            Nếu ngày đã có dữ liệu thì hệ thống sẽ cập nhật (giống SudungTB).
+            {USAGE_LOG_PARTIAL_HINT}
           </div>
         </Card>
       )}

@@ -54,8 +54,9 @@ export function OrganizationsPage() {
       form.resetFields();
       queryClient.invalidateQueries({ queryKey: ['organizations'] });
     },
-    onError: (err: { response?: { data?: { message?: string } } }) => {
-      message.error(err.response?.data?.message ?? 'Lưu thất bại');
+    onError: (err: { response?: { data?: { message?: string; errors?: string[] } } }) => {
+      const data = err.response?.data;
+      message.error(data?.errors?.[0] ?? data?.message ?? 'Lưu thất bại');
     },
   });
 
@@ -156,7 +157,11 @@ export function OrganizationsPage() {
           <Form.Item name="phone" label="Điện thoại">
             <Input />
           </Form.Item>
-          <Form.Item name="email" label="Email">
+          <Form.Item
+            name="email"
+            label="Email"
+            rules={[{ type: 'email', message: 'Email không đúng định dạng' }]}
+          >
             <Input />
           </Form.Item>
           <Form.Item name="address" label="Địa chỉ">

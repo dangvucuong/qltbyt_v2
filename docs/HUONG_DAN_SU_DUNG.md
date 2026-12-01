@@ -141,7 +141,7 @@ Tổ thiết bị, trên hồ sơ máy, bấm **Chuyển giao**.
 3. Ghi lý do vào **Ghi chú**.
 4. Bấm **Chuyển giao**.
 
-Sau đó khoa sử dụng trên hồ sơ máy đổi theo đơn vị nhận.
+Sau đó khoa sử dụng trên hồ sơ máy đổi theo đơn vị nhận. Danh sách **Sự cố / yêu cầu** thêm một dòng **Đã chuyển giao**, không có nút **Xử lý**.
 
 ### In phiếu
 
@@ -183,6 +183,8 @@ Chỉ tổ thiết bị và ban lãnh đạo. Dòng đang **Chờ xử lý** có
 4. Nếu có biên bản, bấm chọn file báo cáo rồi mở lại để kiểm tra.
 5. Bấm **Lưu xử lý**.
 
+Nội dung báo hỏng giữ nguyên ở cột **Nội dung**. Phần vừa ghi nằm ở cột **Nội dung xử lý**.
+
 Dòng chuyển sang **Đã xử lý**. Khoa nhận thông báo nếu hệ thống đang bật thông báo.
 
 **Từ khóa sự cố:** tổ thiết bị bấm **Từ khóa sự cố** để thêm từ gợi ý khi khoa báo hỏng (ví dụ “không lên nguồn”). Ban lãnh đạo sửa và xóa từ khóa ở mục **Danh mục**.
@@ -198,13 +200,17 @@ Dòng chuyển sang **Đã xử lý**. Khoa nhận thông báo nếu hệ thốn
 3. Đưa tem QR trên máy vào khung hình. Đúng một máy thì mở thẳng hồ sơ. Nhiều máy trùng mã thì mở danh sách để chọn.
 4. Không có camera hoặc camera lỗi: gõ mã trên tem vào ô bên dưới, bấm **Tra cứu**.
 
+Mã trên tem phải trùng đúng nội dung đã lưu ở tab **QR / NFC** của hồ sơ máy. Gõ thiếu hoặc thừa ký tự sẽ không mở máy đó.
+
 Nên dùng trình duyệt Chrome hoặc Edge bản mới, trên máy có camera.
 
 ---
 
 ## 7. Kiểm kê tài sản
 
-**Dùng để** lập danh sách máy theo khoa khi kiểm kê: tên, mã tài sản, hãng, model, serial, số lượng, nguyên giá, nguồn mua.
+**Dùng để** lập danh sách máy theo khoa khi kiểm kê: tên, mã tài sản, hãng, model, serial, số lượng. Tổ thiết bị và ban lãnh đạo còn thấy nguyên giá, nguồn mua và khấu hao.
+
+**Nhân viên khoa** không thấy nguyên giá và khấu hao. Bảng và file Excel dùng cùng các cột đang hiện.
 
 **Nhân viên khoa**
 
@@ -212,7 +218,7 @@ Nên dùng trình duyệt Chrome hoặc Edge bản mới, trên máy có camera.
 2. Chọn **Khoa, phòng**.
 3. Xem bảng. Bấm **Xuất Excel** nếu cần file để in hoặc gửi.
 
-**Tổ thiết bị và ban lãnh đạo** lọc được nhiều hơn: khoa phòng, vị trí CS1/CS2, nguồn mua sắm, năm tiếp nhận, giá thấp nhất và cao nhất. Chọn xong bấm **Thực hiện**, rồi **Xuất Excel**. Nút xuất chỉ bấm được sau khi đã bấm **Thực hiện**.
+**Tổ thiết bị và ban lãnh đạo** lọc được nhiều hơn: khoa phòng, vị trí CS1/CS2, nguồn mua sắm, năm tiếp nhận, giá thấp nhất và cao nhất. Giá cao nhất bằng 0 chỉ giữ máy có nguyên giá bằng 0. Chọn xong bấm **Thực hiện**, rồi **Xuất Excel**. Nút xuất chỉ bấm được sau khi đã bấm **Thực hiện**.
 
 ---
 

@@ -12,11 +12,16 @@ public static class DeviceEventLabels
             _ => "Kh\u00e1c"
         };
 
-    public static string GetStatusName(int? statusId) =>
-        statusId switch
+    public static string GetStatusName(int? statusId, int? typeId = null)
+    {
+        if (typeId == 4 && statusId == 2)
+            return "Đã chuyển giao";
+
+        return statusId switch
         {
-            1 => "Ch\u1edd x\u1eed l\u00fd",
-            2 => "\u0110\u00e3 x\u1eed l\u00fd",
-            _ => "Kh\u00f4ng r\u00f5"
+            1 => "Chờ xử lý",
+            2 => "Đã xử lý",
+            _ => "Không rõ"
         };
+    }
 }

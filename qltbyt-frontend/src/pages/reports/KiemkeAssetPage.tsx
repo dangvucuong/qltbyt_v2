@@ -18,6 +18,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import dayjs, { type Dayjs } from 'dayjs';
 import axiosClient from '@/api/axiosClient';
+import { userMessage } from '@/utils/userMessage';
 import { PageHeader } from '@/components/PageHeader';
 import { useAuthStore } from '@/store/authStore';
 import type { ApiResponse, OrganizationItem, PagedResult } from '@/types/api';
@@ -171,13 +172,13 @@ export function KiemkeAssetPage() {
 
   useEffect(() => {
     if (inventoryQuery.error) {
-      message.error(inventoryQuery.error instanceof Error ? inventoryQuery.error.message : 'Tải dữ liệu thất bại');
+      message.error(userMessage(inventoryQuery.error, 'Tải dữ liệu thất bại'));
     }
   }, [inventoryQuery.error]);
 
   useEffect(() => {
     if (deptQuery.error) {
-      message.error(deptQuery.error instanceof Error ? deptQuery.error.message : 'Tải dữ liệu thất bại');
+      message.error(userMessage(deptQuery.error, 'Tải dữ liệu thất bại'));
     }
   }, [deptQuery.error]);
 

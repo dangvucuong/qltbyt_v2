@@ -32,6 +32,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import axiosClient from '@/api/axiosClient';
+import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse, DeviceDetail, DeviceListItem, OrganizationItem, PagedResult } from '@/types/api';
 import type { EventListItem } from '@/types/events';
 import type { DeviceHistoryItem, DeviceSupplyItem, LegalDocumentItem } from '@/types/phase3';
@@ -265,11 +266,11 @@ export function DeviceDetailPage() {
       });
     },
     onSuccess: () => {
-      message.success('Upload hợp đồng bảo trì thành công');
+      message.success('Tải hợp đồng bảo trì thành công');
       queryClient.invalidateQueries({ queryKey: ['device', deviceId] });
     },
     onError: (err: { response?: { data?: { message?: string } } }) => {
-      message.error(err.response?.data?.message ?? 'Upload hợp đồng bảo trì thất bại');
+      message.error(userMessage(err, 'Tải hợp đồng bảo trì thất bại'));
     },
   });
 

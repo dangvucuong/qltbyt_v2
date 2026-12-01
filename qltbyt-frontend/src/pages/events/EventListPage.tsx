@@ -261,7 +261,14 @@ export function EventListPage() {
                 title: 'Nội dung',
                 dataIndex: 'content',
                 ellipsis: true,
-                width: 280,
+                width: 220,
+              },
+              {
+                title: 'Nội dung xử lý',
+                dataIndex: 'resolutionContent',
+                ellipsis: true,
+                width: 200,
+                render: (value?: string) => value || '—',
               },
               {
                 title: 'Thời gian',

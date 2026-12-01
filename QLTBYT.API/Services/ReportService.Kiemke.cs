@@ -18,39 +18,46 @@ public partial class ReportService
     public async Task<byte[]> ExportKiemkeAssetsExcelAsync(KiemkeAssetQueryParams query)
     {
         var rows = await BuildKiemkeAssetRowsAsync(query);
+        var includeFinancial = _currentUser.Role is "Admin" or "Technician";
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Kiểm kê TBYT");
-        sheet.Cell(1, 1).Value = "Tên TB";
-        sheet.Cell(1, 2).Value = "Mã tài sản";
-        sheet.Cell(1, 3).Value = "Hãng SX";
-        sheet.Cell(1, 4).Value = "Model";
-        sheet.Cell(1, 5).Value = "Serial";
-        sheet.Cell(1, 6).Value = "Số lượng";
-        sheet.Cell(1, 7).Value = "ĐVT";
-        sheet.Cell(1, 8).Value = "Khoa phòng";
-        sheet.Cell(1, 9).Value = "Vị trí";
-        sheet.Cell(1, 10).Value = "Nguồn mua sắm";
-        sheet.Cell(1, 11).Value = "Nguyên giá";
-        sheet.Cell(1, 12).Value = "Ngày tiếp nhận";
-        sheet.Cell(1, 13).Value = "Khấu hao";
-        sheet.Cell(1, 14).Value = "Ghi chú";
+        var headers = new List<string>
+        {
+            "Tên TB", "Mã tài sản", "Hãng SX", "Model", "Serial", "Số lượng", "ĐVT", "Khoa phòng"
+        };
+        if (includeFinancial)
+        {
+            headers.Add("Nguyên giá");
+            headers.Add("Vị trí");
+            headers.Add("Nguồn mua sắm");
+            headers.Add("Ngày tiếp nhận");
+            headers.Add("Khấu hao");
+        }
+        headers.Add("Ghi chú");
+        for (var column = 0; column < headers.Count; column++)
+            sheet.Cell(1, column + 1).Value = headers[column];
+
         var r = 2;
         foreach (var row in rows)
         {
-            sheet.Cell(r, 1).Value = row.Name;
-            sheet.Cell(r, 2).Value = row.IdentityCode;
-            sheet.Cell(r, 3).Value = row.Manufacturer;
-            sheet.Cell(r, 4).Value = row.ModelCode;
-            sheet.Cell(r, 5).Value = row.Serial;
-            sheet.Cell(r, 6).Value = row.Quantity;
-            sheet.Cell(r, 7).Value = row.Unit;
-            sheet.Cell(r, 8).Value = row.OrganizationName;
-            sheet.Cell(r, 9).Value = row.LocationCode;
-            sheet.Cell(r, 10).Value = row.ProcurementSourceLabel;
-            sheet.Cell(r, 11).Value = row.TotalAmount;
-            sheet.Cell(r, 12).Value = row.ReceivedDate?.ToString("dd/MM/yyyy");
-            sheet.Cell(r, 13).Value = row.DepreciationAmount;
-            sheet.Cell(r, 14).Value = row.Note;
+            var column = 1;
+            sheet.Cell(r, column++).Value = row.Name;
+            sheet.Cell(r, column++).Value = row.IdentityCode;
+            sheet.Cell(r, column++).Value = row.Manufacturer;
+            sheet.Cell(r, column++).Value = row.ModelCode;
+            sheet.Cell(r, column++).Value = row.Serial;
+            sheet.Cell(r, column++).Value = row.Quantity;
+            sheet.Cell(r, column++).Value = row.Unit;
+            sheet.Cell(r, column++).Value = row.OrganizationName;
+            if (includeFinancial)
+            {
+                sheet.Cell(r, column++).Value = row.TotalAmount;
+                sheet.Cell(r, column++).Value = row.LocationCode;
+                sheet.Cell(r, column++).Value = row.ProcurementSourceLabel;
+                sheet.Cell(r, column++).Value = row.ReceivedDate?.ToString("dd/MM/yyyy");
+                sheet.Cell(r, column++).Value = row.DepreciationAmount;
+            }
+            sheet.Cell(r, column).Value = row.Note;
             r++;
         }
 
@@ -86,7 +93,7 @@ public partial class ReportService
         if (query.MinAmount is > 0)
             filtered = filtered.Where(d => FinancialParseHelper.ParseLegacyAmount(d.TotalAmount) >= query.MinAmount.Value);
 
-        if (query.MaxAmount is > 0)
+        if (query.MaxAmount.HasValue)
             filtered = filtered.Where(d => FinancialParseHelper.ParseLegacyAmount(d.TotalAmount) <= query.MaxAmount.Value);
 
         return filtered.Select(MapKiemkeRow).ToList();

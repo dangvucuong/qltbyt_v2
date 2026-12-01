@@ -18,6 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs, { type Dayjs } from 'dayjs';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axiosClient from '@/api/axiosClient';
+import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse, DeviceDetail, MasterItem, OrganizationItem } from '@/types/api';
 import type { BiddingPackageItem } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
@@ -133,16 +134,6 @@ function buildPayload(values: Record<string, unknown>, includeDeviceCode: boolea
   return payload;
 }
 
-function apiErrorMessage(err: unknown, fallback: string): string {
-  if (typeof err === 'object' && err && 'response' in err) {
-    const data = (err as { response?: { data?: { message?: string; errors?: string[] } } }).response
-      ?.data;
-    if (data?.errors?.length) return data.errors.join('; ');
-    if (data?.message) return data.message;
-  }
-  return fallback;
-}
-
 export function DeviceFormPage() {
   const { id } = useParams();
   const isEdit = Boolean(id && id !== 'new');
@@ -245,7 +236,7 @@ export function DeviceFormPage() {
       message.success(isEdit ? 'Cập nhật thiết bị thành công' : 'Thêm thiết bị thành công');
       navigate('/devices');
     },
-    onError: (err) => message.error(apiErrorMessage(err, 'Lưu thất bại. Kiểm tra dữ liệu và thử lại.')),
+    onError: (err) => message.error(userMessage(err, 'Lưu thất bại. Kiểm tra dữ liệu và thử lại.')),
   });
 
   const uploadContractMutation = useMutation({
@@ -257,11 +248,11 @@ export function DeviceFormPage() {
       });
     },
     onSuccess: () => {
-      message.success('Upload hợp đồng bảo trì thành công');
+      message.success('Tải hợp đồng bảo trì thành công');
       queryClient.invalidateQueries({ queryKey: ['device', deviceId] });
     },
     onError: (err) =>
-      message.error(apiErrorMessage(err, 'Upload hợp đồng bảo trì thất bại')),
+      message.error(userMessage(err, 'Tải hợp đồng bảo trì thất bại')),
   });
 
   if (isEdit && deviceQuery.isLoading) return <LoadingCenter />;

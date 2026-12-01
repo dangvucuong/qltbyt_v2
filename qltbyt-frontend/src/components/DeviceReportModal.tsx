@@ -2,6 +2,7 @@ import { AutoComplete, Button, Form, Input, Modal, Select, Upload, message } fro
 import { UploadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import axiosClient from '@/api/axiosClient';
+import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse } from '@/types/api';
 import type { CreateDeviceEventPayload, EventDetail } from '@/types/events';
 
@@ -46,10 +47,10 @@ export function DeviceReportModal({ open, deviceId, onClose, onSuccess }: Props)
         fd,
         { headers: { 'Content-Type': 'multipart/form-data' } },
       );
-      if (!res.data.success) throw new Error(res.data.message || 'Upload ảnh thất bại');
+      if (!res.data.success) throw new Error(res.data.message || 'Tải ảnh thất bại');
     },
     onSuccess: () => message.success('Đã lưu hình ảnh sự cố'),
-    onError: (err: Error) => message.error(err.message || 'Upload ảnh thất bại'),
+    onError: (err: unknown) => message.error(userMessage(err, 'Tải ảnh thất bại')),
   });
 
   const mutation = useMutation({
@@ -84,7 +85,7 @@ export function DeviceReportModal({ open, deviceId, onClose, onSuccess }: Props)
       await uploadImageMutation.mutateAsync(file);
       options.onSuccess?.({});
     } catch (e) {
-      options.onError?.(e instanceof Error ? e : new Error('Upload thất bại'));
+      options.onError?.(e instanceof Error ? e : new Error('Tải ảnh thất bại'));
     }
   };
 
@@ -137,7 +138,7 @@ export function DeviceReportModal({ open, deviceId, onClose, onSuccess }: Props)
             disabled={uploadImageMutation.isPending}
           >
             <Button icon={<UploadOutlined />} loading={uploadImageMutation.isPending}>
-              Upload ảnh (Hinh_anh_su_co)
+              Tải ảnh sự cố
             </Button>
           </Upload>
         </Form.Item>

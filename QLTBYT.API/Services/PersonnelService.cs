@@ -95,8 +95,8 @@ public class PersonnelService : IPersonnelService
             entity.Phone = request.Phone.Trim();
         if (request.Email is not null)
             entity.Email = request.Email.Trim();
-        if (request.OrganizationId.HasValue)
-            entity.OrganizationId = request.OrganizationId;
+        // null = người dùng đã bỏ chọn đơn vị trên form.
+        entity.OrganizationId = request.OrganizationId;
         if (request.PersonnelTypeId.HasValue)
             entity.PersonnelTypeId = request.PersonnelTypeId;
         if (request.UserAccountId.HasValue)

@@ -9,7 +9,6 @@ namespace QLTBYT.API.Infrastructure;
 /// <summary>Dong bo danh muc + tai khoan demo + thiet bi TB-DEMO-* (tieng Viet co dau).</summary>
 public static class SampleDataVietnameseRefresher
 {
-  private const int LegacyRealDeviceCountThreshold = 50;
 
     private static readonly Dictionary<string, string> DeviceTypeLegacy = new()
     {
@@ -162,11 +161,8 @@ public static class SampleDataVietnameseRefresher
 
         if (demoDevices.Count == 0)
         {
-            var totalDevices = await context.Devices.CountAsync(cancellationToken);
-            if (totalDevices >= LegacyRealDeviceCountThreshold)
-            {
+            if (await context.Devices.AnyAsync(cancellationToken))
                 return;
-            }
 
             await SeedDemoDevicesIfMasterReadyAsync(context, cancellationToken);
             demoDevices = await context.Devices

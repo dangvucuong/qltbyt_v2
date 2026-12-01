@@ -22,6 +22,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { useAuthStore } from '@/store/authStore';
 import { apiUrl } from '@/utils/apiBase';
+import { requireLegalDocumentContent } from '@/utils/legalDocumentForm';
 
 function fileUrl(path?: string) {
   if (!path) return '#';
@@ -288,6 +289,19 @@ export function LegalDocumentsPage() {
             name="deviceCodes"
             label="Thiết bị"
             tooltip="Hệ cũ lưu ID thiết bị vào cột MaThietbi (không phải mã MaTB)."
+            dependencies={[
+              'inspectionCertificate',
+              'importPermit',
+              'importPermitExpiry',
+              'circulationPermit',
+              'circulationPermitExpiry',
+              'biddingInfo',
+              'priceWithVat',
+              'priceWithoutVat',
+              'fundingSource',
+              'depreciationInfo',
+            ]}
+            rules={[requireLegalDocumentContent]}
           >
             <Select
               allowClear

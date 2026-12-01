@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quản lý giấy phép · QLTBYT</title>
+<style nonce="__NONCE__">
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef3f7; color: #153049; font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 5vh auto; padding: 0 20px; }
+  h1 { margin: 0 0 22px; font-size: clamp(26px, 5vw, 38px); }
+  h2 { font-size: 19px; margin-top: 0; }
+  .panel { background: white; border-radius: 16px; padding: clamp(16px, 4vw, 28px); border: 1px solid #d6e0e9; }
+  label { display: block; font-weight: 600; margin-bottom: 5px; }
+  input, select, button { font: inherit; border-radius: 8px; padding: 9px 12px; }
+  input, select { width: 100%; border: 1px solid #7890a4; color: inherit; background: white; }
+  button { border: 1px solid #006a63; color: #005c56; background: white; cursor: pointer; }
+  button.primary { background: #006a63; color: white; }
+  button.danger { border-color: #a22839; color: #a22839; }
+  button:disabled { opacity: .55; cursor: default; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  #message { min-height: 24px; }
+  #message[data-error="true"] { color: #a22839; }
+  dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #eef3f7; border-radius: 8px; padding: 12px; }
+  dt { font-weight: 600; }
+  dd { margin: 0; overflow-wrap: anywhere; }
+  #login { max-width: 440px; }
+  .toolbar { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+  .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; margin-bottom: 12px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 10px 8px; border-bottom: 1px solid #d6e0e9; }
+  th { background: #eef3f7; }
+  td { overflow-wrap: anywhere; }
+  .section { margin-top: 24px; }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <h1>Quản lý giấy phép</h1>
+  <form class="panel" id="login">
+    <label for="key">Khóa quản trị</label>
+    <input id="key" type="password" autocomplete="current-password" required>
+    <div class="actions"><button class="primary">Đăng nhập</button></div>
+  </form>
+  <section class="panel" id="manage" hidden>
+    <div class="toolbar"><h2>Danh sách bệnh viện</h2><button id="logout" type="button">Đăng xuất</button></div>
+    <div class="fields">
+      <div><label for="search">Tìm theo tên, mã bệnh viện hoặc mã cài đặt</label><input id="search" type="search"></div>
+      <div><label for="filter">Trạng thái</label>
+        <select id="filter"><option value="">Tất cả</option><option value="pending">Chờ cấp phép</option>
+          <option value="active">Có hiệu lực</option><option value="expired">Hết hạn</option><option value="revoked">Đã thu hồi</option>
+        </select>
+      </div>
+    </div>
+    <button id="refresh" type="button">Làm mới danh sách</button>
+    <div class="table-wrap section">
+      <table aria-label="Danh sách bệnh viện"><thead><tr><th>Bệnh viện</th><th>Mã bệnh viện</th><th>Mã cài đặt</th><th>Loại giấy phép</th><th>Trạng thái</th><th>Ngày cấp</th><th>Hạn</th><th>Kiểm tra gần nhất</th><th>Thao tác</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p id="empty" hidden>Không tìm thấy bệnh viện phù hợp.</p>
+    <form id="lookup" class="section">
+      <h2>Tra cứu hoặc thêm bệnh viện</h2>
+      <label for="installation">Mã cài đặt bệnh viện</label>
+      <input id="installation" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx" required spellcheck="false">
+      <div class="actions"><button class="primary">Tra cứu</button></div>
+    </form>
+    <section id="details" class="section" hidden>
+      <form id="profile">
+        <div class="fields">
+          <div><label for="hospital-name">Tên bệnh viện</label><input id="hospital-name" maxlength="200" required></div>
+          <div><label for="hospital-code">Mã bệnh viện</label><input id="hospital-code" maxlength="50" required></div>
+        </div>
+        <button>Lưu hồ sơ bệnh viện</button>
+      </form>
+      <dl>
+        <div><dt>Trạng thái</dt><dd id="status"></dd></div>
+        <div><dt>Loại giấy phép</dt><dd id="license-type"></dd></div>
+        <div><dt>Ngày cấp</dt><dd id="issued"></dd></div>
+        <div><dt>Phiên bản</dt><dd id="revision"></dd></div>
+        <div><dt>Hạn giấy phép</dt><dd id="expires"></dd></div>
+        <div><dt>Kiểm tra gần nhất</dt><dd id="checked"></dd></div>
+      </dl>
+      <label for="expiration">Hết hạn lúc (giờ máy này)</label>
+      <input id="expiration" type="datetime-local">
+      <div class="actions">
+        <button type="button" data-action="trial">Cấp thử 6 tháng</button>
+        <button type="button" data-action="issue">Cấp chính thức</button>
+        <button type="button" data-action="renew">Gia hạn / mở lại</button>
+        <button type="button" data-action="convert">Chuyển sang chính thức</button>
+        <button type="button" data-action="revoke" class="danger">Thu hồi</button>
+      </div>
+      <div class="section">
+        <h2>Lịch sử thay đổi</h2>
+        <p id="history-empty">Chưa có lịch sử ghi nhận.</p>
+        <div class="table-wrap">
+          <table id="history-table" aria-label="Lịch sử thay đổi" hidden>
+            <thead><tr><th>Thời điểm</th><th>Thao tác</th><th>Bệnh viện</th><th>Loại giấy phép</th><th>Trạng thái</th><th>Hạn sau thay đổi</th><th>Phiên bản</th></tr></thead>
+            <tbody id="history"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </section>
+  <p id="message" role="status"></p>
+</main>
+<script nonce="__NONCE__">
+  const byId = id => document.getElementById(id);
+  const login = byId('login'), manage = byId('manage'), details = byId('details');
+  const installation = byId('installation'), expiration = byId('expiration');
+  const buttons = [...document.querySelectorAll('[data-action]')];
+  const states = { pending: 'Chờ cấp phép', active: 'Có hiệu lực', expired: 'Hết hạn', revoked: 'Đã thu hồi' };
+  const types = { trial: 'Dùng thử', official: 'Chính thức' };
+  const actions = { profile: 'Lưu hồ sơ', trial: 'Cấp thử', issue: 'Cấp chính thức',
+    renew: 'Gia hạn', reopen: 'Mở lại', convert: 'Chuyển sang chính thức', revoke: 'Thu hồi' };
+  const adminPath = '/api/admin/licenses';
+  const format = value => value ? new Date(value).toLocaleString('vi-VN') : '—';
+  const typeLabel = entry => types[entry.licenseType] || (entry.status === 'pending' ? '—' : 'Chưa ghi nhận');
+  const searchText = value => (value || '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+  let entries = [];
+  let selected = null;
+  let busy = false;
+
+  function report(text, error = false) {
+    byId('message').textContent = text;
+    byId('message').dataset.error = error;
+  }
+
+  function showLogin() {
+    manage.hidden = true;
+    login.hidden = false;
+    clearSelection();
+    entries = [];
+    byId('rows').replaceChildren();
+  }
+
+  function clearSelection() {
+    selected = null;
+    details.hidden = true;
+    expiration.value = '';
+  }
+
+  async function request(path, method = 'GET', body) {
+    const headers = { 'X-License-Admin': '1' };
+    if (body !== undefined) headers['Content-Type'] = 'application/json';
+    return fetch(path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  }
+
+  async function run(work) {
+    if (busy) return;
+    busy = true;
+    report('');
+    try { await work(); }
+    catch { report('Không kết nối được với dịch vụ cấp phép. Hãy thử lại.', true); }
+    finally { busy = false; }
+  }
+
+  async function failed(response) {
+    if (response.status === 401) {
+      showLogin();
+      report('Phiên đã hết hạn. Hãy đăng nhập lại.', true);
+      return;
+    }
+    if (response.status === 409) {
+      report('Trạng thái đã thay đổi. Hãy tra cứu lại.', true);
+      return;
+    }
+    let detail = '';
+    try {
+      const body = await response.json();
+      if (typeof body?.error === 'string') detail = body.error;
+    } catch { /* phản hồi không có nội dung JSON */ }
+    report(detail || 'Thao tác chưa thành công (HTTP ' + response.status + ').', true);
+  }
+
+  function render(id, entry) {
+    if (installation.value.trim().toLowerCase() !== id) return;
+    selected = id;
+    byId('hospital-name').value = entry.hospitalName || '';
+    byId('hospital-code').value = entry.hospitalCode || '';
+    byId('status').textContent = states[entry.status] || entry.status;
+    byId('license-type').textContent = typeLabel(entry);
+    byId('issued').textContent = format(entry.issuedAtUtc);
+    byId('revision').textContent = entry.stateVersion ?? '—';
+    byId('expires').textContent = format(entry.expiresAtUtc);
+    byId('checked').textContent = format(entry.lastCheckAtUtc);
+    for (const button of buttons) {
+      const action = button.dataset.action;
+      button.hidden = entry.status === 'pending' ? !['trial', 'issue'].includes(action) :
+        !((action === 'renew') || (action === 'revoke' && entry.status !== 'revoked') ||
+          (action === 'convert' && entry.licenseType !== 'official'));
+    }
+    const history = [...(entry.history || [])].reverse();
+    byId('history').replaceChildren(...history.map(change => row([
+      format(change.atUtc), actions[change.action] || change.action,
+      [change.hospitalName, change.hospitalCode].filter(Boolean).join(' · ') || '—',
+      typeLabel(change), states[change.status], format(change.expiresAtUtc), change.stateVersion
+    ])));
+    byId('history-table').hidden = history.length === 0;
+    byId('history-empty').hidden = history.length !== 0;
+    details.hidden = false;
+  }
+
+  function row(values) {
+    const tr = document.createElement('tr');
+    for (const value of values) {
+      const td = tr.insertCell();
+      if (value instanceof HTMLElement) td.append(value);
+      else td.textContent = value ?? '—';
+    }
+    return tr;
+  }
+
+  function renderList() {
+    const term = searchText(byId('search').value.trim());
+    const filter = byId('filter').value;
+    const matches = entries.filter(entry => (!filter || entry.status === filter) &&
+      [entry.hospitalName, entry.hospitalCode, entry.installationId].some(value => searchText(value).includes(term)));
+    byId('rows').replaceChildren(...matches.map(entry => {
+      const open = document.createElement('button');
+      open.type = 'button';
+      open.textContent = 'Chi tiết';
+      open.setAttribute('aria-label', 'Chi tiết ' + (entry.hospitalName || entry.installationId));
+      open.addEventListener('click', () => run(async () => {
+        installation.value = entry.installationId;
+        await lookup();
+        if (!details.hidden) byId('hospital-name').focus();
+      }));
+      return row([entry.hospitalName || 'Chưa đặt tên', entry.hospitalCode || '—', entry.installationId,
+        typeLabel(entry), states[entry.status], format(entry.issuedAtUtc), format(entry.expiresAtUtc),
+        format(entry.lastCheckAtUtc), open]);
+    }));
+    byId('empty').hidden = matches.length !== 0;
+  }
+
+  async function loadList() {
+    const response = await request(adminPath);
+    if (!response.ok) return await failed(response);
+    entries = await response.json();
+    renderList();
+  }
+
+  login.addEventListener('submit', event => {
+    event.preventDefault();
+    run(async () => {
+      const field = byId('key');
+      const key = field.value;
+      field.value = '';
+      const response = await request('/admin/login', 'POST', { key });
+      if (!response.ok) return report('Đăng nhập thất bại (HTTP ' + response.status + ').', true);
+      login.hidden = true;
+      manage.hidden = false;
+      installation.focus();
+      await loadList();
+    });
+  });
+
+  byId('logout').addEventListener('click', () => run(async () => {
+    const response = await request('/admin/logout', 'POST', {});
+    if (!response.ok) return await failed(response);
+    showLogin();
+    report('Đã đăng xuất.');
+  }));
+
+  installation.addEventListener('input', clearSelection);
+  byId('search').addEventListener('input', renderList);
+  byId('filter').addEventListener('change', renderList);
+  byId('refresh').addEventListener('click', () => run(loadList));
+  byId('lookup').addEventListener('submit', event => {
+    event.preventDefault();
+    run(lookup);
+  });
+
+  async function lookup() {
+    clearSelection();
+    const id = installation.value.trim().toLowerCase();
+    if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(id) ||
+        id === '00000000-0000-0000-0000-000000000000') return report('Mã cài đặt phải là UUID hợp lệ.', true);
+    const response = await request(adminPath + '/' + id);
+    if (response.status === 404) return render(id, { status: 'pending' });
+    if (!response.ok) return await failed(response);
+    render(id, await response.json());
+  }
+
+  byId('profile').addEventListener('submit', event => {
+    event.preventDefault();
+    run(async () => {
+      const id = selected;
+      if (!id) return;
+      const hospitalName = byId('hospital-name').value.trim();
+      const hospitalCode = byId('hospital-code').value.trim();
+      if (!hospitalName || !hospitalCode) return report('Hãy nhập tên và mã bệnh viện.', true);
+      const response = await request(adminPath + '/' + id + '/profile', 'PUT', { hospitalName, hospitalCode });
+      if (!response.ok) return await failed(response);
+      render(id, await response.json());
+      report('Đã lưu hồ sơ bệnh viện.');
+      await loadList();
+    });
+  });
+
+  for (const button of buttons) button.addEventListener('click', () => run(async () => {
+    const id = selected;
+    if (!id) return;
+    const action = button.dataset.action;
+    const body = {};
+    if (['issue', 'renew', 'convert'].includes(action)) {
+      const date = new Date(expiration.value);
+      if (Number.isNaN(date.getTime()) || date <= new Date()) return report('Hãy chọn thời điểm hết hạn trong tương lai.', true);
+      body.expiresAtUtc = date.toISOString();
+    }
+    if (action === 'revoke' && !window.confirm('Thu hồi giấy phép của mã cài đặt ' + id + '?')) return;
+    const response = await request(adminPath + '/' + id + '/' + action, 'POST', body);
+    if (!response.ok) return await failed(response);
+    render(id, await response.json());
+    report('Đã lưu thay đổi cho ' + id + '.');
+    await loadList();
+  }));
+</script>
+</html>

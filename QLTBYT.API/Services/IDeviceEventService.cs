@@ -8,7 +8,11 @@ public interface IDeviceEventService
 {
     Task<PagedResult<EventListDto>> GetEventsAsync(EventQueryParams query);
     Task<EventDetailDto?> GetEventByIdAsync(int id);
-    Task<EventDetailDto> CreateForDeviceAsync(int deviceId, CreateDeviceEventRequest request);
+    Task<EventDetailDto> CreateForDeviceAsync(
+        int deviceId,
+        CreateDeviceEventRequest request,
+        int statusId = 1,
+        bool notifyCreated = true);
     Task<EventDetailDto?> ResolveAsync(int id, ResolveEventRequest request);
     Task<List<EventKeywordDto>> GetKeywordsAsync();
     Task<EventKeywordDto> AddKeywordAsync(CreateEventKeywordRequest request);

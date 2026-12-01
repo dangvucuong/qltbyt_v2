@@ -30,7 +30,7 @@ public partial class DeviceService
             EventTypeId = 4,
             Content = $"{note} (tu DV {fromOrg} -> {request.ToOrganizationId})",
             Keyword = "Chuyển giao"
-        });
+        }, statusId: 2, notifyCreated: false);
 
         await _audit.WriteAsync(_currentUser.UserId,
             $"Chuyển giao TB {DeviceIdentityHelper.DisplayCode(id, device.DeviceCode)}", id);
@@ -53,8 +53,10 @@ public partial class DeviceService
             .ToListAsync();
         items.AddRange(events.Select(e => new DeviceHistoryItemDto
         {
-            Type = "Sự cố / yêu cầu",
-            Content = e.Content,
+            Type = e.TypeId == 4 ? "Chuyển giao" : "Sự cố / yêu cầu",
+            Content = string.IsNullOrWhiteSpace(e.ResolutionContent)
+                ? e.Content
+                : $"{e.Content} — Xử lý: {e.ResolutionContent}",
             Timestamp = e.EventDateTime,
             Actor = e.AccountUsername
         }));

@@ -6,6 +6,7 @@ export interface EventListItem {
   typeId?: number;
   typeName?: string;
   content?: string;
+  resolutionContent?: string;
   eventDateTime?: string;
   statusId?: number;
   statusName?: string;

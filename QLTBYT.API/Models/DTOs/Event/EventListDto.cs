@@ -9,6 +9,7 @@ public class EventListDto
     public int? TypeId { get; set; }
     public string? TypeName { get; set; }
     public string? Content { get; set; }
+    public string? ResolutionContent { get; set; }
     public DateTime? EventDateTime { get; set; }
     public int? StatusId { get; set; }
     public string? StatusName { get; set; }

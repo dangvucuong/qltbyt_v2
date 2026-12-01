@@ -1,4 +1,4 @@
-import { Button, Card, List, Space, Typography, message } from 'antd';
+import { Button, Card, List, Tag, Typography, message } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import axiosClient from '@/api/axiosClient';
@@ -62,6 +62,11 @@ export function NotificationsPage() {
           locale={{ emptyText: 'Không có thông báo' }}
           renderItem={(item) => (
             <List.Item
+              style={{
+                background: item.isRead ? undefined : '#e6f4ff',
+                borderLeft: item.isRead ? '3px solid transparent' : '3px solid #1677ff',
+                paddingInline: 12,
+              }}
               actions={
                 !item.isRead
                   ? [
@@ -74,10 +79,12 @@ export function NotificationsPage() {
             >
               <List.Item.Meta
                 title={
-                  <Space>
-                    <Typography.Text strong>{item.title}</Typography.Text>
-                    {!item.isRead && <Typography.Text type="warning">Mới</Typography.Text>}
-                  </Space>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Typography.Text strong={!item.isRead}>{item.title}</Typography.Text>
+                    <Tag color={item.isRead ? 'default' : 'blue'}>
+                      {item.isRead ? 'Đã xem' : 'Chưa xem'}
+                    </Tag>
+                  </span>
                 }
                 description={
                   <>

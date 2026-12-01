@@ -70,12 +70,15 @@ public class SystemAuditService : ISystemAuditService
             q = q.Where(l => l.DeviceId == query.DeviceId);
 
         if (query.FromDate.HasValue)
-            q = q.Where(l => l.Timestamp >= query.FromDate.Value);
+        {
+            var from = query.FromDate.Value.Date;
+            q = q.Where(l => l.Timestamp >= from);
+        }
 
         if (query.ToDate.HasValue)
         {
-            var to = query.ToDate.Value.Date.AddDays(1);
-            q = q.Where(l => l.Timestamp < to);
+            var toExclusive = query.ToDate.Value.Date.AddDays(1);
+            q = q.Where(l => l.Timestamp < toExclusive);
         }
 
         if (!string.IsNullOrWhiteSpace(query.Search))

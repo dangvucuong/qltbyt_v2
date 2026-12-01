@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using QLTBYT.API.Data;
+using QLTBYT.API.Helpers;
 using QLTBYT.API.Models.Domain;
 using QLTBYT.API.Models.DTOs.Legal;
 
@@ -95,6 +96,7 @@ public class LegalDocumentService : ILegalDocumentService
 
     public async Task<LegalDocumentDto> CreateAsync(CreateLegalDocumentRequest request)
     {
+        EnsureHasContent(request);
         var entity = ApplyRequest(new LegalDocument(), request);
         _context.LegalDocuments.Add(entity);
         await _context.SaveChangesAsync();
@@ -107,6 +109,7 @@ public class LegalDocumentService : ILegalDocumentService
     {
         var entity = await _context.LegalDocuments.FirstOrDefaultAsync(l => l.Id == id);
         if (entity is null) return null;
+        EnsureHasContent(request);
         ApplyRequest(entity, request);
         await _context.SaveChangesAsync();
         await SyncDeviceLinksAsync(entity);
@@ -213,6 +216,12 @@ public class LegalDocumentService : ILegalDocumentService
     {
         if (!_currentUser.MustFilterByOrganization) return true;
         return device.OrganizationId != null && _currentUser.OrganizationIds.Contains(device.OrganizationId.Value);
+    }
+
+    private static void EnsureHasContent(CreateLegalDocumentRequest request)
+    {
+        if (!LegalDocumentContent.HasContent(request))
+            throw new InvalidOperationException(LegalDocumentContent.RequireContentMessage);
     }
 
     private static LegalDocument ApplyRequest(LegalDocument entity, CreateLegalDocumentRequest request)
