@@ -39,6 +39,8 @@
 - Database local `db_QLTBYT` còn 22 thiết bị: 20 máy giữ lại và 2 máy QA. API đang chạy cần khởi động lại mới có bản kiểm kê mới
 
 ## Done (recent)
+- 2026-12-02 Ghi quy trình triển khai, chuyển server và kiểm tra bằng PowerShell ở `docs/PHUONG_AN_LICENSE_TU_XA.md`. Demo đã xác nhận `active` và `revoked`.
+- 2026-12-01 Đóng gói dịch vụ license .NET 10 tự chứa cho Windows x64, quản trị qua Remote Desktop và kiểm tra phiếu ký trên bản publish.
 - 2026-12-01 Thống nhất màu, cỡ chữ và nhãn trạng thái, kiểm tra Tổng quan, Hồ sơ thiết bị và Sự cố trên máy tính và điện thoại.
 - 2026-12-01 Đồng nhất thông báo lỗi tiếng Việt, bổ sung nút thử tải lại và giữ nội dung báo sự cố khi gửi lỗi.
 - 2026-12-01 Cập nhật kiểm kê, hồ sơ pháp lý và Kho TVT. Tệp Excel dùng bộ lọc đã áp dụng, hồ sơ hiển thị hạn giấy phép, phiếu xuất hiển thị tồn dự kiến.
@@ -47,5 +49,3 @@
 - 2026-12-01 Đẩy `master` lên GitHub, commit `3724f4f`. Không đưa khóa quản trị và bản xuất hội thoại
 - 2026-12-01 Thông báo tiếng Việt: mất mạng, lỗi ngày, nhập Excel, tải tệp, nhãn kho, lỗi giấy phép
 - 2026-12-01 Nhật ký hệ thống: lọc theo ngày lịch YYYY-MM-DD, cả hai mốc đều lấy đầu ngày
-- 2026-12-01 Chuông thông báo: nhãn Chưa xem/Đã xem. «Xem tất cả» tắt badge
-- 2026-12-01 Nhân sự: bỏ chọn đơn vị được lưu. Nhân sự và đơn vị từ chối email sai định dạng
