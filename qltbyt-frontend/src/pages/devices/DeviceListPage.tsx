@@ -132,12 +132,13 @@ export function DeviceListPage() {
     mutationFn: async (file: File) => {
       const form = new FormData();
       form.append('file', file);
-      await axiosClient.post('/api/devices/import', form, {
+      const response = await axiosClient.post<ApiResponse<{ imported: number }>>('/api/devices/import', form, {
         headers: { 'Content-Type': 'multipart/form-data' },
       });
+      return response.data.data?.imported ?? 0;
     },
-    onSuccess: () => {
-      message.success('Nhập thiết bị từ Excel thành công');
+    onSuccess: (imported) => {
+      message.success(`Đã nhập ${imported} thiết bị từ Excel.`);
       devicesQuery.refetch();
     },
     onError: (err: unknown) => {

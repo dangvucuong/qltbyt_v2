@@ -13,6 +13,7 @@
 4. Khi tiếp tục phần giấy phép, nối trạng thái vào trang đăng nhập React và nghiệm thu demo qua HTTPS.
 
 ## Decisions
+- Nhập Excel thiết bị: đối chiếu khoa/phòng sử dụng theo tên duy nhất hoặc ID trong danh mục. Kiểm tra trước khi lưu cả lô, gặp lỗi đầu tiên thì báo vị trí và không lưu dòng nào. Mã thiết bị đã có hoặc lặp trong file được bỏ qua.
 - Hướng dẫn dùng viết cho bác sĩ và nhân viên, bám menu và quyền thật
 - AD: chỉ kiểm tra mật khẩu Windows, quyền vẫn trong bảng tài khoản. Chưa code
 - Site công khai là `https://demo-quanlytbyt.sungroup.com.vn` (không ghi cổng). API không mở cổng ra internet
@@ -20,6 +21,8 @@
 - Khi mất kết nối, phiếu có hiệu lực dùng tối đa 72 giờ kể từ lúc phát hành và chỉ đến hạn giấy phép. Khi nhận phiếu thu hồi, API chặn nghiệp vụ ngay.
 
 ## Key files
+- `QLTBYT.API/Services/DeviceService.Excel.cs` — đọc và kiểm tra dữ liệu thiết bị trước khi lưu.
+- `docs/excel-templates/Mau_Import_Danh_sach_thiet_bi.xlsx` — mẫu 34 cột có dòng minh họa.
 - `docs/HUONG_DAN_SU_DUNG.md` — hướng dẫn người dùng cuối
 - `docs/TAI_KHOAN_VA_QUYEN.md` — tài khoản test và quyền từng nhóm
 - `docs/PHUONG_AN_AD.md` — phương án AD, chưa triển khai
@@ -31,6 +34,7 @@
 - `scripts/db_QLTBYT.sql` — schema database đang chạy trên máy này
 
 ## Known issues / constraints
+- Nhập đủ 34 cột cần triển khai bản API mới. Khoa phòng và vật tư hiện có mẫu thu thập dữ liệu, chưa hỗ trợ nhập Excel hàng loạt.
 - Trang quản trị mặc định tắt và chỉ chạy qua HTTPS localhost khi bật.
 - Bộ test giấy phép đạt 2/2. Toàn solution đạt 46/61, số test lỗi vẫn là 15 như trước khi tích hợp.
 - Kỹ sư khu vực xem báo cáo nhưng không sửa máy, không xử lý sự cố
@@ -39,6 +43,8 @@
 - Database local `db_QLTBYT` còn 22 thiết bị: 20 máy giữ lại và 2 máy QA. API đang chạy cần khởi động lại mới có bản kiểm kê mới
 
 ## Done (recent)
+- 2026-12-02 Hoàn tất mẫu Excel thiết bị 34 cột và kiểm thử API trên SQL QA. Đọc lại khớp khoa phòng và các trường mẫu, file sai khoa phòng hoặc ngày không lưu dở dang, nhập lại file không tạo bản ghi trùng.
+- 2026-12-02 Tạo mẫu thu thập danh sách khoa phòng và vật tư trong `docs/excel-templates/`.
 - 2026-12-02 Ghi quy trình triển khai, chuyển server và kiểm tra bằng PowerShell ở `docs/PHUONG_AN_LICENSE_TU_XA.md`. Demo đã xác nhận `active` và `revoked`.
 - 2026-12-01 Đóng gói dịch vụ license .NET 10 tự chứa cho Windows x64, quản trị qua Remote Desktop và kiểm tra phiếu ký trên bản publish.
 - 2026-12-01 Thống nhất màu, cỡ chữ và nhãn trạng thái, kiểm tra Tổng quan, Hồ sơ thiết bị và Sự cố trên máy tính và điện thoại.

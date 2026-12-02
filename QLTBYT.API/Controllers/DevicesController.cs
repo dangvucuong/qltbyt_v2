@@ -378,7 +378,14 @@ public class DevicesController : ControllerBase
         if (file is null || file.Length == 0)
             return BadRequest(ApiResponse<object>.CreateFail("File không hợp lệ."));
         await using var stream = file.OpenReadStream();
-        var count = await _deviceService.ImportDevicesFromExcelAsync(stream);
-        return Ok(ApiResponse<object>.CreateSuccess(new { imported = count }, $"Import {count} thiết bị thành công."));
+        try
+        {
+            var count = await _deviceService.ImportDevicesFromExcelAsync(stream);
+            return Ok(ApiResponse<object>.CreateSuccess(new { imported = count }, $"Đã nhập {count} thiết bị."));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.CreateFail(ex.Message));
+        }
     }
 }

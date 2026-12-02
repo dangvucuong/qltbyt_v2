@@ -14,7 +14,8 @@ appsettings.json
 appsettings.Production.json
 **/appsettings.Production.json
 firebase-service-account.json
-DATA/
+# SQL data folder at repo root only — do not ignore QLTBYT.API/Data (EF Core)
+/DATA/
 *.mdf
 *.ldf
 *.bak

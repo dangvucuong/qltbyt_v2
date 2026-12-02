@@ -1,4 +1,3 @@
-using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using QLTBYT.API.Data;
 using QLTBYT.API.Helpers;
@@ -155,45 +154,6 @@ public partial class DeviceService
         _context.DeviceSupplies.Remove(entity);
         await _context.SaveChangesAsync();
         return true;
-    }
-
-    public async Task<int> ImportDevicesFromExcelAsync(Stream stream)
-    {
-        using var workbook = new XLWorkbook(stream);
-        var sheet = workbook.Worksheets.First();
-        var rows = sheet.RowsUsed().Skip(1);
-        int count = 0;
-
-        var defaultType = await _context.DeviceTypes.OrderBy(t => t.Id).Select(t => t.Id).FirstOrDefaultAsync();
-        var defaultStatus = await _context.DeviceStatuses.OrderBy(s => s.Id).Select(s => s.Id).FirstOrDefaultAsync();
-        var defaultOrg = await _context.Organizations.OrderBy(o => o.Id).Select(o => o.Id).FirstOrDefaultAsync();
-
-        foreach (var row in rows)
-        {
-            var codeRaw = row.Cell(1).GetString().Trim();
-            var name = row.Cell(2).GetString().Trim();
-            if (string.IsNullOrEmpty(name))
-                continue;
-
-            string? code = string.IsNullOrEmpty(codeRaw) ? null : codeRaw;
-            if (code != null && await _context.Devices.AnyAsync(d => d.DeviceCode == code))
-                continue;
-
-            _context.Devices.Add(new Device
-            {
-                DeviceCode = code,
-                Name = name,
-                TypeId = defaultType == 0 ? null : defaultType,
-                StatusId = defaultStatus == 0 ? null : defaultStatus,
-                OrganizationId = defaultOrg == 0 ? null : defaultOrg,
-                UpdatedAt = DateTime.UtcNow
-            });
-            count++;
-        }
-
-        await _context.SaveChangesAsync();
-        await _audit.WriteAsync(_currentUser.UserId, $"Import Excel {count} thiết bị");
-        return count;
     }
 
     private bool IsDeviceAllowed(Device device)
