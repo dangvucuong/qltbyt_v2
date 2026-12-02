@@ -383,6 +383,10 @@ public class DevicesController : ControllerBase
             var count = await _deviceService.ImportDevicesFromExcelAsync(stream);
             return Ok(ApiResponse<object>.CreateSuccess(new { imported = count }, $"Đã nhập {count} thiết bị."));
         }
+        catch (ExcelImportValidationException ex)
+        {
+            return BadRequest(new ApiResponse<ExcelImportReport> { Data = ex.Report, Message = ex.Message });
+        }
         catch (InvalidOperationException ex)
         {
             return BadRequest(ApiResponse<object>.CreateFail(ex.Message));

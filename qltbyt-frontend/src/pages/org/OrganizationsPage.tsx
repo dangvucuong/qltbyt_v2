@@ -6,6 +6,8 @@ import axiosClient from '@/api/axiosClient';
 import type { ApiResponse, MasterItem, OrganizationItem } from '@/types/api';
 import type { OrganizationDetail } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
+import { CatalogExcelImport } from '@/components/CatalogExcelImport';
+import { useAuthStore } from '@/store/authStore';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { QueryFailure } from '@/components/QueryFailure';
 import { userMessage } from '@/utils/userMessage';
@@ -21,6 +23,7 @@ type FormValues = {
 
 export function OrganizationsPage() {
   const queryClient = useQueryClient();
+  const isAdmin = useAuthStore((state) => state.user?.role === 'Admin');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<OrganizationItem | null>(null);
   const [form] = Form.useForm<FormValues>();
@@ -96,17 +99,21 @@ export function OrganizationsPage() {
         title="Đơn vị / Khoa phòng"
         subtitle="Quản lý đơn vị sử dụng thiết bị"
         extra={
-          <Button
-            type="primary"
-            icon={<PlusOutlined />}
-            onClick={() => {
-              setEditing(null);
-              form.resetFields();
-              setOpen(true);
-            }}
-          >
-            Thêm đơn vị
-          </Button>
+          <Space wrap>
+            {isAdmin && <CatalogExcelImport endpoint="/api/organizations/import" label="khoa/phòng"
+              onImported={() => queryClient.invalidateQueries({ queryKey: ['organizations'] })} />}
+            <Button
+              type="primary"
+              icon={<PlusOutlined />}
+              onClick={() => {
+                setEditing(null);
+                form.resetFields();
+                setOpen(true);
+              }}
+            >
+              Thêm đơn vị
+            </Button>
+          </Space>
         }
       />
       <Card className="app-card">

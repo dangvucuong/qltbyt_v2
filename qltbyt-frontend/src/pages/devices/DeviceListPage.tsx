@@ -1,6 +1,8 @@
 import { Alert, Button, Card, Input, Select, Space, Table, Tooltip, Upload, message } from 'antd';
 import { PlusOutlined, QrcodeOutlined, SearchOutlined, UploadOutlined } from '@ant-design/icons';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
+import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import dayjs from 'dayjs';
 import axiosClient from '@/api/axiosClient';
@@ -18,8 +20,10 @@ import { useAuthStore } from '@/store/authStore';
 import { toOrgSelectOptions } from '@/utils/organizationOptions';
 import { userMessage } from '@/utils/userMessage';
 import { canAccessBidding } from '@/utils/permissions';
+import { ExcelImportReportModal, type ExcelImportReport } from '@/components/ExcelImportReportModal';
 
 export function DeviceListPage() {
+  const [importReport, setImportReport] = useState<ExcelImportReport | null>(null);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
@@ -142,12 +146,21 @@ export function DeviceListPage() {
       devicesQuery.refetch();
     },
     onError: (err: unknown) => {
+      if (isAxiosError<ApiResponse<ExcelImportReport>>(err)) {
+        const report = err.response?.data?.data;
+        if (report && Array.isArray(report.rows) && Array.isArray(report.headers)) {
+          setImportReport(report);
+          return;
+        }
+      }
       message.error(userMessage(err, 'Nhập thiết bị từ Excel thất bại'));
     },
   });
 
   return (
     <div>
+      {importReport && <ExcelImportReportModal title="Kiểm tra tệp nhập thiết bị" report={importReport}
+        onClose={() => setImportReport(null)} />}
       <PageHeader
         title="Danh sách thiết bị"
         subtitle="Tìm kiếm, lọc và quản lý thiết bị y tế"
@@ -156,11 +169,12 @@ export function DeviceListPage() {
             <Button icon={<QrcodeOutlined />} onClick={() => navigate('/scan-qr')}>Quét QR</Button>
             {canImport && (
               <Upload
-                accept=".xlsx,.xls"
+                accept=".xlsx"
+                disabled={importMutation.isPending}
                 showUploadList={false}
                 beforeUpload={(file) => {
                   importMutation.mutate(file);
-                  return false;
+                  return Upload.LIST_IGNORE;
                 }}
               >
                 <Button icon={<UploadOutlined />} loading={importMutation.isPending}>

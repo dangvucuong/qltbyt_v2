@@ -23,6 +23,7 @@ import dayjs, { type Dayjs } from 'dayjs';
 import axiosClient from '@/api/axiosClient';
 import type { ApiResponse } from '@/types/api';
 import { PageHeader } from '@/components/PageHeader';
+import { CatalogExcelImport } from '@/components/CatalogExcelImport';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { userMessage } from '@/utils/userMessage';
 
@@ -178,7 +179,8 @@ export function WarehousePage() {
 
   return (
     <div>
-      <PageHeader title="Kho TVT / thuốc" subtitle="Nhập xuất lô hàng và tồn kho" />
+      <PageHeader title="Kho TVT / thuốc" subtitle="Nhập xuất lô hàng và tồn kho"
+        extra={<CatalogExcelImport endpoint="/api/warehouse/commodities/import" label="vật tư" onImported={invalidate} />} />
       {failedQueries.length > 0 && <Alert className="workflow-notice" showIcon type="error"
         message={userMessage(failedQueries[0].error, 'Không tải được một phần dữ liệu kho.')}
         action={<Button size="small" onClick={() => failedQueries.forEach(query => void query.refetch())}>Thử lại</Button>} />}

@@ -9,6 +9,7 @@ public interface IWarehouseService
 {
     Task<List<CommodityDto>> GetCommoditiesAsync();
     Task<CommodityDto> CreateCommodityAsync(CreateCommodityRequest request);
+    Task<int> ImportCommoditiesExcelAsync(Stream stream);
     Task<List<BatchDto>> GetBatchesAsync();
     Task<BatchDto> CreateBatchAsync(CreateBatchRequest request);
     Task<List<StockImportDto>> GetImportsAsync();
@@ -48,18 +49,29 @@ public class WarehouseService : IWarehouseService
         }).ToList();
     }
 
+    public async Task<int> ImportCommoditiesExcelAsync(Stream stream)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var existing = await _context.MedicineCommodities.Select(item => item.Code).ToListAsync();
+        var items = CatalogExcel.Read(stream, new[] { "Mã vật tư", "Tên vật tư", "Hoạt chất" }, existing, row => new CreateCommodityRequest
+        {
+            Code = CatalogExcel.Text(row, 1, "Mã vật tư", 20, required: true) ?? "",
+            Name = CatalogExcel.Text(row, 2, "Tên vật tư", 200, required: true) ?? "",
+            ActiveIngredient = CatalogExcel.Text(row, 3, "Hoạt chất", 100)
+        });
+
+        var nextId = await _context.MedicineCommodities.MaxAsync(c => (int?)c.Id) ?? 0;
+        foreach (var item in items)
+            _context.MedicineCommodities.Add(NewCommodity(item, ++nextId));
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return items.Count;
+    }
+
     public async Task<CommodityDto> CreateCommodityAsync(CreateCommodityRequest request)
     {
         var nextId = await _context.MedicineCommodities.MaxAsync(c => (int?)c.Id) ?? 0;
-        var entity = new MedicineCommodity
-        {
-            Id = nextId + 1,
-            Code = request.Code.Trim(),
-            Name = request.Name.Trim(),
-            ActiveIngredient = request.ActiveIngredient?.Trim(),
-            CreatedAt = DateTime.UtcNow,
-            CreatedByUserId = _currentUser.UserId
-        };
+        var entity = NewCommodity(request, nextId + 1);
         _context.MedicineCommodities.Add(entity);
         await _context.SaveChangesAsync();
         return new CommodityDto
@@ -71,6 +83,16 @@ public class WarehouseService : IWarehouseService
             StockOnHand = 0
         };
     }
+
+    private MedicineCommodity NewCommodity(CreateCommodityRequest request, int id) => new()
+    {
+        Id = id,
+        Code = request.Code.Trim(),
+        Name = request.Name.Trim(),
+        ActiveIngredient = request.ActiveIngredient?.Trim(),
+        CreatedAt = DateTime.UtcNow,
+        CreatedByUserId = _currentUser.UserId
+    };
 
     public async Task<List<BatchDto>> GetBatchesAsync()
     {

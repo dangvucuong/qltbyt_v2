@@ -7,6 +7,47 @@ namespace QLTBYT.API.Services;
 
 public partial class OrganizationService : IOrganizationService
 {
+    public async Task<int> ImportExcelAsync(Stream stream)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var types = await _context.OrganizationTypes.AsNoTracking().ToListAsync();
+        var existing = await _context.Organizations.Select(item => item.Name).ToListAsync();
+        var validator = new Validators.CreateOrganizationRequestValidator();
+        var items = CatalogExcel.Read(stream,
+            new[] { "Tên khoa phòng", "Loại đơn vị", "Điện thoại", "Email", "Địa chỉ", "Mã số thuế" }, existing, row =>
+        {
+            var type = CatalogExcel.Text(row, 2, "Loại đơn vị");
+            var request = new CreateOrganizationRequest
+            {
+                Name = CatalogExcel.Text(row, 1, "Tên khoa phòng", 500, required: true) ?? "",
+                Phone = CatalogExcel.Text(row, 3, "Điện thoại", 50),
+                Email = CatalogExcel.Text(row, 4, "Email", 50),
+                Address = CatalogExcel.Text(row, 5, "Địa chỉ"),
+                TaxCode = CatalogExcel.Text(row, 6, "Mã số thuế", 50)
+            };
+            if (type != null)
+            {
+                var matches = types.Where(item => int.TryParse(type, out var id)
+                    ? item.Id == id
+                    : string.Equals(item.Name?.Trim(), type, StringComparison.OrdinalIgnoreCase)).ToList();
+                if (matches.Count != 1)
+                    row.Issues.Add(new("Loại đơn vị", $"«{type}» không khớp duy nhất với danh mục.",
+                        "Điền tên chính xác hoặc ID loại đơn vị, hoặc để trống."));
+                else
+                    request.TypeId = matches[0].Id;
+            }
+            var validation = validator.Validate(request);
+            if (!validation.IsValid)
+                row.Issues.Add(new("Email", validation.Errors[0].ErrorMessage,
+                    "Điền email hợp lệ, ví dụ khoa@example.com, hoặc để trống."));
+            return NewOrganization(request);
+        });
+        _context.Organizations.AddRange(items);
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return items.Count;
+    }
+
     public async Task<OrganizationListDto?> GetOrganizationAsync(int id)
     {
         var o = await _context.Organizations.AsNoTracking()
@@ -20,15 +61,7 @@ public partial class OrganizationService : IOrganizationService
         if (string.IsNullOrWhiteSpace(request.Name))
             throw new InvalidOperationException("Tên đơn vị là bắt buộc.");
 
-        var entity = new Organization
-        {
-            Name = request.Name.Trim(),
-            TypeId = request.TypeId,
-            Phone = request.Phone?.Trim(),
-            Email = request.Email?.Trim(),
-            Address = request.Address?.Trim(),
-            TaxCode = request.TaxCode?.Trim()
-        };
+        var entity = NewOrganization(request);
         _context.Organizations.Add(entity);
         await _context.SaveChangesAsync();
         await _context.Entry(entity).Reference(e => e.OrganizationType).LoadAsync();
@@ -62,6 +95,16 @@ public partial class OrganizationService : IOrganizationService
         await _context.SaveChangesAsync();
         return true;
     }
+
+    private static Organization NewOrganization(CreateOrganizationRequest request) => new()
+    {
+        Name = request.Name.Trim(),
+        TypeId = request.TypeId,
+        Phone = request.Phone?.Trim(),
+        Email = request.Email?.Trim(),
+        Address = request.Address?.Trim(),
+        TaxCode = request.TaxCode?.Trim()
+    };
 
     private static OrganizationListDto Map(Organization o) => new()
     {

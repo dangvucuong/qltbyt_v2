@@ -25,6 +25,30 @@ public class WarehouseController : ControllerBase
         return Ok(ApiResponse<IReadOnlyList<CommodityDto>>.CreateSuccess(list));
     }
 
+    [HttpPost("commodities/import")]
+    [RequestSizeLimit(5 * 1024 * 1024)]
+    public async Task<IActionResult> ImportExcel([FromForm] IFormFile? file)
+    {
+        if (file is null || file.Length == 0 ||
+            !string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(ApiResponse<object>.CreateFail("Hãy chọn tệp Excel .xlsx có dữ liệu."));
+
+        try
+        {
+            await using var stream = file.OpenReadStream();
+            var imported = await _warehouse.ImportCommoditiesExcelAsync(stream);
+            return Ok(ApiResponse<object>.CreateSuccess(new { imported }));
+        }
+        catch (ExcelImportValidationException ex)
+        {
+            return BadRequest(new ApiResponse<ExcelImportReport> { Data = ex.Report, Message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.CreateFail(ex.Message));
+        }
+    }
+
     [HttpPost("commodities")]
     public async Task<ActionResult<ApiResponse<CommodityDto>>> CreateCommodity([FromBody] CreateCommodityRequest request)
     {
