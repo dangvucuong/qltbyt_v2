@@ -33,6 +33,19 @@ public class UpdateDeviceRequest
     public string? SpecializedName { get; set; }
     public DateTime? ReceivedDate { get; set; }
     public DateTime? InspectionExpiryDate { get; set; }
+    private int? _inspectionReminderDays;
+
+    public int? InspectionReminderDays
+    {
+        get => _inspectionReminderDays;
+        set
+        {
+            _inspectionReminderDays = value;
+            HasInspectionReminderDays = true;
+        }
+    }
+
+    internal bool HasInspectionReminderDays { get; private set; }
     public string? Note { get; set; }
     public string? ParentDeviceCode { get; set; }
 }

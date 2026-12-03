@@ -20,6 +20,9 @@ public class DeviceDetailDto
     public string? ParentDeviceCode { get; set; }
     public DateTime? ReceivedDate { get; set; }
     public DateTime? InspectionExpiryDate { get; set; }
+    public int? InspectionReminderDays { get; set; }
+    public int EffectiveInspectionReminderDays =>
+        InspectionReminderDays ?? Domain.Device.DefaultInspectionReminderDays;
     public string? Note { get; set; }
     public DateTime? UpdatedAt { get; set; }
 

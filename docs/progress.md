@@ -15,6 +15,7 @@
    - Thêm trường Nhắc trước (ngày) cho từng thiết bị, mặc định 90 ngày nếu bỏ trống. Bỏ qua thiết bị chưa có hạn kiểm định.
    - Gửi SMTP cho admin và kỹ thuật viên phụ trách khoa/phòng. Lưu trạng thái theo thiết bị, kỳ kiểm định và người nhận để tránh gửi lặp, thử lại khi lỗi.
    - Nghiệm thu khi không có phiên đăng nhập, với nhiều mốc nhắc, đúng phạm vi người nhận và chạy lại không gửi trùng.
+   - Bước tiếp theo: cài Windows Service ở chế độ DryRun trên server và nghiệm thu SMTP thật. Xem `QLTBYT.Reminders/README.md`.
 
 ## Decisions
 - Nhập Excel thiết bị: đối chiếu khoa/phòng theo tên duy nhất hoặc ID. Mã trùng hoặc dòng sai chặn cả lô, hiển thị dòng lỗi và cách sửa.
@@ -48,6 +49,9 @@
 - Database local `db_QLTBYT` còn 22 thiết bị: 20 máy giữ lại và 2 máy QA. API đang chạy cần khởi động lại mới có bản kiểm kê mới
 
 ## Done (recent)
+- Hoàn tất bước 4 cho email nhắc kiểm định. Worker độc lập đã chạy qua SQL QA và SMTP giả lập, xác nhận phạm vi người nhận và không gửi lặp khi chạy lại. Thêm nút Sửa thiết bị trên trang chi tiết.
+- Hoàn tất bước 3 cho email nhắc kiểm định. Hồ sơ thiết bị cho đặt số ngày nhắc và hiển thị giá trị áp dụng. Kiểm thử API trên SQL QA với giá trị 0, 30, để trống và số âm.
+- Hoàn tất bước 2 cho email nhắc kiểm định. Kiểm thử và áp dụng `scripts/patch_inspection_reminders.sql` vào SQL local. Trường trống dùng mặc định 90 ngày, giá trị 0 nhắc đúng ngày, bảng gửi chặn trùng theo thiết bị, kỳ và người nhận.
 - 2026-12-03 Hoàn tất nút mở/tắt camera và bộ đọc QR dự phòng. Người dùng đã xác nhận quét thành công trên điện thoại.
 - 2026-12-02 Gom cập nhật nhập Excel, Quét QR, khởi động API và hướng dẫn PDF vào bản cập nhật Git.
 - 2026-12-02 Tạo `docs/HUONG_DAN_SU_DUNG_TOAN_HE_THONG.pdf` với mục lục liên kết và 20 chương.

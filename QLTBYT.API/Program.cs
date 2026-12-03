@@ -65,7 +65,8 @@ builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IEmailNotificationService, MailKitEmailNotificationService>();
 builder.Services.AddSingleton<IFirebasePushService, FirebasePushNotificationService>();
 builder.Services.AddScoped<IIncidentAlertService, IncidentAlertService>();
-builder.Services.AddHostedService<DeviceExpiryNotificationJob>();
+if (builder.Configuration.GetValue("InspectionReminders:LegacyJobEnabled", true))
+    builder.Services.AddHostedService<DeviceExpiryNotificationJob>();
 builder.Services.AddSingleton<JwtHelper>();
 builder.Services.AddHostedService<DevelopmentDataSeeder>();
 

@@ -27,15 +27,21 @@ public class MailKitEmailNotificationService : IEmailNotificationService
 
     public async Task SendAsync(string toEmail, string subject, string body, bool isHtml = false)
     {
+        await TrySendAsync(toEmail, subject, body, isHtml, CancellationToken.None);
+    }
+
+    public async Task<bool> TrySendAsync(
+        string toEmail, string subject, string body, bool isHtml, CancellationToken cancellationToken)
+    {
         if (!_settings.Enabled)
         {
             _logger.LogDebug("SMTP disabled — skip email to {Email}", toEmail);
-            return;
+            return false;
         }
 
         if (string.IsNullOrWhiteSpace(toEmail) || string.IsNullOrWhiteSpace(_settings.Host))
         {
-            return;
+            return false;
         }
 
         try
@@ -50,18 +56,19 @@ public class MailKitEmailNotificationService : IEmailNotificationService
 
             using var client = new SmtpClient();
             await client.ConnectAsync(_settings.Host, _settings.Port,
-                _settings.UseSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto);
+                _settings.UseSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto, cancellationToken);
             if (!string.IsNullOrWhiteSpace(_settings.User))
             {
-                await client.AuthenticateAsync(_settings.User, _settings.Password);
+                await client.AuthenticateAsync(_settings.User, _settings.Password, cancellationToken);
             }
-            await client.SendAsync(message);
-            await client.DisconnectAsync(true);
+            await client.SendAsync(message, cancellationToken);
             _logger.LogInformation("Email sent to {Email}", toEmail);
+            return true;
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Failed to send email to {Email}", toEmail);
+            return false;
         }
     }
 }

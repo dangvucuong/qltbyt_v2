@@ -41,6 +41,8 @@ export interface DeviceListItem {
 }
 
 export interface DeviceDetail extends DeviceListItem {
+  inspectionReminderDays?: number | null;
+  effectiveInspectionReminderDays?: number;
   technicalCode?: string;
   identityCode?: string;
   modelCode?: string;

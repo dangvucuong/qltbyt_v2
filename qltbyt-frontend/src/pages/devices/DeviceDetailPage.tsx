@@ -438,11 +438,12 @@ export function DeviceDetailPage() {
         extra={
           <Space wrap>
             <Button icon={<RollbackOutlined />} onClick={() => navigate(backToList)}>Quay lại danh sách</Button>
-            <Dropdown trigger={['click']}
+            <Button icon={<EditOutlined />} onClick={() => navigate(`/devices/${deviceId}/edit`, { state: { deviceListUrl: backToList } })}>
+              Sửa thiết bị
+            </Button>
+            {canMaintain && <Dropdown trigger={['click']}
                 menu={{
                   items: [
-                    { key: 'edit', label: 'Chỉnh sửa thiết bị', icon: <EditOutlined /> },
-                    ...(canMaintain ? [
                       { key: 'transfer', label: 'Chuyển giao', icon: <SwapOutlined /> },
                       {
                         key: 'print', label: 'In phiếu', icon: <PrinterOutlined />,
@@ -452,17 +453,15 @@ export function DeviceDetailPage() {
                           { key: 'acceptance', label: 'Phiếu ghi nhận xử lý / nghiệm thu (PNT)' },
                         ],
                       },
-                    ] : []),
                   ],
                   onClick: ({ key }) => {
-                    if (key === 'edit') navigate(`/devices/${deviceId}/edit`, { state: { deviceListUrl: backToList } });
-                    else if (key === 'transfer') setTransferOpen(true);
+                    if (key === 'transfer') setTransferOpen(true);
                     else navigate(`/devices/${deviceId}/print/${key}`);
                   },
                 }}
               >
                 <Button>Thao tác khác <DownOutlined /></Button>
-              </Dropdown>
+              </Dropdown>}
             <Button type={canMaintain ? 'default' : 'primary'} icon={<WarningOutlined />} onClick={() => setReportOpen(true)}>
               Báo sự cố
             </Button>
@@ -568,6 +567,10 @@ export function DeviceDetailPage() {
                 ? dayjs(d.inspectionExpiryDate).format('DD/MM/YYYY')
                 : '—'}
             </span>
+          </Descriptions.Item>
+          <Descriptions.Item label="Nhắc trước (ngày)">
+            {d.effectiveInspectionReminderDays ?? d.inspectionReminderDays ?? 90}
+            {d.inspectionReminderDays == null ? ' (mặc định)' : ''}
           </Descriptions.Item>
           <Descriptions.Item label="Thiết bị chính">{d.parentDeviceCode || '—'}</Descriptions.Item>
           <Descriptions.Item label="Ghi chú" span={2}>{d.note || '—'}</Descriptions.Item>

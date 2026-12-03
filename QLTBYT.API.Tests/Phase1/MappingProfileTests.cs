@@ -1,4 +1,5 @@
 using AutoMapper;
+using System.Text.Json;
 using QLTBYT.API.Mappings;
 using QLTBYT.API.Models.Domain;
 using QLTBYT.API.Models.DTOs.Device;
@@ -50,5 +51,22 @@ public class MappingProfileTests
         Assert.Equal("TB-NEW-999", entity.DeviceCode);
         Assert.Equal("Thiet bi moi", entity.Name);
         Assert.NotNull(entity.UpdatedAt);
+    }
+    [Theory]
+    [InlineData("{}", 30, 30)]
+    [InlineData("{\"inspectionReminderDays\":null}", null, 90)]
+    [InlineData("{\"inspectionReminderDays\":0}", 0, 0)]
+    [InlineData("{\"inspectionReminderDays\":45}", 45, 45)]
+    public void DeviceUpdate_Distinguishes_Omitted_And_Explicit_Reminder_Days(
+        string json, int? savedDays, int effectiveDays)
+    {
+        var request = JsonSerializer.Deserialize<UpdateDeviceRequest>(
+            json, new JsonSerializerOptions(JsonSerializerDefaults.Web))!;
+        var device = new Device { InspectionReminderDays = 30 };
+
+        _mapper.Map(request, device);
+
+        Assert.Equal(savedDays, device.InspectionReminderDays);
+        Assert.Equal(effectiveDays, _mapper.Map<DeviceDetailDto>(device).EffectiveInspectionReminderDays);
     }
 }

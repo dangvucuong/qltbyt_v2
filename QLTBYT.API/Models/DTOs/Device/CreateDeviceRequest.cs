@@ -35,6 +35,7 @@ public class CreateDeviceRequest
     public string? SpecializedName { get; set; }
     public DateTime? ReceivedDate { get; set; }
     public DateTime? InspectionExpiryDate { get; set; }
+    public int? InspectionReminderDays { get; set; }
     public string? Note { get; set; }
     public string? ParentDeviceCode { get; set; }
 }

@@ -7,6 +7,9 @@ public class UpdateDeviceRequestValidator : AbstractValidator<UpdateDeviceReques
 {
     public UpdateDeviceRequestValidator()
     {
+        RuleFor(x => x.InspectionReminderDays).GreaterThanOrEqualTo(0)
+            .WithMessage("Số ngày nhắc trước phải là số nguyên không âm.");
+
         RuleFor(x => x.Name)
             .NotEmpty().WithMessage("Tên thiết bị không được để trống.")
             .MaximumLength(500).WithMessage("Tên thiết bị tối đa 500 ký tự.");

@@ -123,6 +123,7 @@ function buildPayload(values: Record<string, unknown>, includeDeviceCode: boolea
     inspectionExpiryDate: values.inspectionExpiryDate
       ? (values.inspectionExpiryDate as Dayjs).format('YYYY-MM-DD')
       : null,
+    inspectionReminderDays: values.inspectionReminderDays ?? null,
   };
   if (includeDeviceCode) {
     const code = typeof values.deviceCode === 'string' ? values.deviceCode.trim() : '';
@@ -219,6 +220,7 @@ export function DeviceFormPage() {
       note: d.note,
       receivedDate: d.receivedDate ? dayjs(d.receivedDate) : undefined,
       inspectionExpiryDate: d.inspectionExpiryDate ? dayjs(d.inspectionExpiryDate) : undefined,
+      inspectionReminderDays: d.inspectionReminderDays ?? null,
       putIntoUseMarker: parseMarker(d.putIntoUseMarker),
       warrantyDueMarker: parseMarker(d.warrantyDueMarker),
       maintenanceDueMarker: parseMarker(d.maintenanceDueMarker),
@@ -512,6 +514,16 @@ export function DeviceFormPage() {
             <Col xs={24} md={8}>
               <Form.Item name="inspectionExpiryDate" label="Hạn kiểm định">
                 <DatePicker style={{ width: '100%' }} format="DD/MM/YYYY" />
+              </Form.Item>
+            </Col>
+            <Col xs={24} md={8}>
+              <Form.Item
+                name="inspectionReminderDays"
+                label="Nhắc trước (ngày)"
+                extra="Để trống dùng 90 ngày. Nhập 0 để nhắc đúng ngày hết hạn."
+                rules={[{ type: 'integer', min: 0, max: 2147483647, message: 'Nhập số nguyên không âm hợp lệ.' }]}
+              >
+                <InputNumber min={0} max={2147483647} step={1} placeholder="90" style={{ width: '100%' }} />
               </Form.Item>
             </Col>
           </Row>

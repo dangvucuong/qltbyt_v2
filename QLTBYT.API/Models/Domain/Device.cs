@@ -82,6 +82,9 @@ public class Device
     [Column("Hankiemdinh")]
     public DateTime? InspectionExpiryDate { get; set; }
 
+    public const int DefaultInspectionReminderDays = 90;
+    public int? InspectionReminderDays { get; set; }
+
     
     [Column("Thanhtien")]
     public string? TotalAmount { get; set; }
