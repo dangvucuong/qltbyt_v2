@@ -1,6 +1,7 @@
 import { Alert, Button, Card, Input, Space, Typography, message } from 'antd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import jsQR from 'jsqr';
 import axiosClient from '@/api/axiosClient';
 import type { ApiResponse, DeviceListItem, PagedResult } from '@/types/api';
 import { PageHeader } from '@/components/PageHeader';
@@ -8,6 +9,43 @@ import { PageHeader } from '@/components/PageHeader';
 type QrDetector = {
   detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>>;
 };
+
+async function createQrReader(video: HTMLVideoElement): Promise<() => Promise<string | undefined>> {
+  const Detector = (window as Window & {
+    BarcodeDetector?: {
+      new (options: { formats: string[] }): QrDetector;
+      getSupportedFormats(): Promise<string[]>;
+    };
+  }).BarcodeDetector;
+  let detector: QrDetector | undefined;
+  try {
+    if (Detector && (await Detector.getSupportedFormats()).includes('qr_code')) {
+      detector = new Detector({ formats: ['qr_code'] });
+    }
+  } catch {
+    // Use frame decoding if the browser cannot initialize its native detector.
+  }
+
+  const canvas = document.createElement('canvas');
+  const context = canvas.getContext('2d', { willReadFrequently: true });
+  return async () => {
+    if (detector) {
+      try {
+        return (await detector.detect(video))[0]?.rawValue;
+      } catch {
+        detector = undefined;
+      }
+    }
+    if (!context || !video.videoWidth || !video.videoHeight) return;
+    const scale = Math.min(1, 960 / Math.max(video.videoWidth, video.videoHeight));
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+    if (canvas.width !== width) canvas.width = width;
+    if (canvas.height !== height) canvas.height = height;
+    context.drawImage(video, 0, 0, width, height);
+    return jsQR(context.getImageData(0, 0, width, height).data, width, height)?.data;
+  };
+}
 
 function cameraErrorMessage(error: unknown): string {
   switch (error instanceof DOMException ? error.name : undefined) {
@@ -29,9 +67,9 @@ export function QrScanPage() {
   const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [manual, setManual] = useState('');
+  const [cameraRequested, setCameraRequested] = useState(false);
   const [cameraOk, setCameraOk] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
-  const scanningRef = useRef(false);
 
   const goToDevice = useCallback(
     async (code: string) => {
@@ -61,7 +99,7 @@ export function QrScanPage() {
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!cameraRequested || !video) return;
     let cancelled = false;
     let stream: MediaStream | null = null;
     let timer: ReturnType<typeof setInterval> | null = null;
@@ -71,29 +109,17 @@ export function QrScanPage() {
         setCameraError(window.location.protocol === 'http:'
           ? 'Bạn đang mở trang qua HTTP. Hãy dùng đường dẫn HTTPS của máy chủ để quét QR bằng camera.'
           : 'Trang này không có kết nối an toàn để mở camera. Hãy mở trực tiếp đường dẫn HTTPS của máy chủ.');
+        setCameraRequested(false);
         return;
       }
       if (!navigator.mediaDevices?.getUserMedia) {
         setCameraError('Trình duyệt hiện tại không hỗ trợ truy cập camera từ trang web.');
-        return;
-      }
-      const Detector = (window as Window & {
-        BarcodeDetector?: new (options: { formats: string[] }) => QrDetector;
-      }).BarcodeDetector;
-      let detector: QrDetector;
-      try {
-        if (!Detector) {
-          setCameraError('Trình duyệt hiện tại không hỗ trợ quét QR tự động.');
-          return;
-        }
-        detector = new Detector({ formats: ['qr_code'] });
-      } catch {
-        setCameraError('Trình duyệt hiện tại không khởi tạo được bộ quét mã QR.');
+        setCameraRequested(false);
         return;
       }
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment' },
+          video: { facingMode: { ideal: 'environment' } },
         });
         if (cancelled) {
           stream.getTracks().forEach(track => track.stop());
@@ -101,25 +127,32 @@ export function QrScanPage() {
         }
         video.srcObject = stream;
         await video.play();
+        const readQr = await createQrReader(video);
         if (cancelled) return;
         setCameraOk(true);
+        let reading = false;
         timer = setInterval(async () => {
-          if (scanningRef.current || video.readyState < 2) return;
+          if (reading || cancelled || video.readyState < 2) return;
+          reading = true;
           try {
-            const codes = await detector.detect(video);
-            const raw = codes[0]?.rawValue;
-            if (raw) {
-              scanningRef.current = true;
-              await goToDevice(raw);
+            const raw = await readQr();
+            if (!cancelled && raw?.trim()) {
+              if (timer) clearInterval(timer);
+              setCameraRequested(false);
+              setCameraOk(false);
+              void goToDevice(raw);
             }
           } catch {
             /* ignore frame errors */
+          } finally {
+            reading = false;
           }
         }, 800);
       } catch (error) {
         if (cancelled) return;
         stream?.getTracks().forEach(track => track.stop());
         video.srcObject = null;
+        setCameraRequested(false);
         setCameraError(cameraErrorMessage(error));
       }
     };
@@ -131,13 +164,24 @@ export function QrScanPage() {
       if (stream) stream.getTracks().forEach((t) => t.stop());
       video.srcObject = null;
     };
-  }, [goToDevice]);
+  }, [cameraRequested, goToDevice]);
 
   return (
     <div>
       <PageHeader title="Quét QR thiết bị" subtitle="Mở thiết bị từ mã QR hoặc mã in trên tem" />
       <Card className="app-card" style={{ maxWidth: 560 }}>
         {cameraError && <Alert type="info" showIcon message={cameraError} style={{ marginBottom: 16 }} />}
+        <Button
+          style={{ marginBottom: 16 }}
+          loading={cameraRequested && !cameraOk}
+          onClick={() => {
+            setCameraError(null);
+            setCameraRequested(!cameraRequested);
+            setCameraOk(false);
+          }}
+        >
+          {cameraOk ? 'Tắt camera' : 'Mở camera'}
+        </Button>
         <video
           ref={videoRef}
           hidden={!cameraOk}
