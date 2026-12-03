@@ -56,7 +56,9 @@ public class MailKitEmailNotificationService : IEmailNotificationService
 
             using var client = new SmtpClient();
             await client.ConnectAsync(_settings.Host, _settings.Port,
-                _settings.UseSsl ? SecureSocketOptions.StartTls : SecureSocketOptions.Auto, cancellationToken);
+                _settings.UseSsl
+                    ? (_settings.Port == 465 ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls)
+                    : SecureSocketOptions.Auto, cancellationToken);
             if (!string.IsNullOrWhiteSpace(_settings.User))
             {
                 await client.AuthenticateAsync(_settings.User, _settings.Password, cancellationToken);

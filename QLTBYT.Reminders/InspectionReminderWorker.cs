@@ -14,14 +14,31 @@ using QLTBYT.API.Services;
 
 namespace QLTBYT.Reminders;
 
-internal sealed class InspectionReminderWorker(
-    IServiceScopeFactory scopes,
-    IConfiguration configuration,
-    IOptions<SmtpSettings> smtp,
-    MailKitEmailNotificationService email,
-    IHostApplicationLifetime lifetime,
-    ILogger<InspectionReminderWorker> logger) : BackgroundService
+internal sealed class InspectionReminderWorker : BackgroundService
 {
+    private readonly IServiceScopeFactory scopes;
+    private readonly IConfiguration configuration;
+    private readonly IOptions<SmtpSettings> smtp;
+    private readonly MailKitEmailNotificationService email;
+    private readonly IHostApplicationLifetime lifetime;
+    private readonly ILogger<InspectionReminderWorker> logger;
+
+    public InspectionReminderWorker(
+        IServiceScopeFactory scopes,
+        IConfiguration configuration,
+        IOptions<SmtpSettings> smtp,
+        MailKitEmailNotificationService email,
+        IHostApplicationLifetime lifetime,
+        ILogger<InspectionReminderWorker> logger)
+    {
+        this.scopes = scopes;
+        this.configuration = configuration;
+        this.smtp = smtp;
+        this.email = email;
+        this.lifetime = lifetime;
+        this.logger = logger;
+    }
+
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         var dryRun = configuration.GetValue("InspectionReminders:DryRun", true);

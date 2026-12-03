@@ -14,6 +14,14 @@ await Host.CreateDefaultBuilder(args)
     {
         config.Sources.Clear();
         config.SetBasePath(AppContext.BaseDirectory)
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Smtp:Host"] = "pro214.emailserver.vn",
+                ["Smtp:Port"] = "465",
+                ["Smtp:UseSsl"] = "true",
+                ["Smtp:User"] = "info@dvctechflow.com",
+                ["Smtp:From"] = "info@dvctechflow.com"
+            })
             .AddJsonFile("reminders.settings.json", optional: true)
             .AddEnvironmentVariables()
             .AddCommandLine(args);

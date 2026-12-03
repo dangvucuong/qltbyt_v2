@@ -1,6 +1,6 @@
 # Dịch vụ email nhắc hạn kiểm định
 
-Áp dụng `scripts/patch_inspection_reminders.sql` vào database QLTBYT. Từ thư mục repo, tạo gói chạy trên Windows bằng .NET SDK 8 trở lên.
+Áp dụng `scripts/patch_inspection_reminders.sql` vào database QLTBYT. Từ thư mục repo, tạo gói chạy trên Windows bằng .NET SDK 7.0.306 hoặc SDK mới hơn có hỗ trợ build `net7.0`.
 
 ```powershell
 dotnet publish QLTBYT.Reminders/QLTBYT.Reminders.csproj -c Release -r win-x64 --self-contained true -o D:\QLTBYT\Reminders
@@ -18,10 +18,12 @@ Tạo `reminders.settings.json` cạnh file `QLTBYT.Reminders.exe`. Cấp quyề
   },
   "Smtp": {
     "Enabled": false,
-    "Host": "",
-    "Port": 587,
+    "Host": "pro214.emailserver.vn",
+    "Port": 465,
     "UseSsl": true,
-    "From": ""
+    "User": "info@dvctechflow.com",
+    "Password": "",
+    "From": "info@dvctechflow.com"
   },
   "Logging": {
     "EventLog": {
