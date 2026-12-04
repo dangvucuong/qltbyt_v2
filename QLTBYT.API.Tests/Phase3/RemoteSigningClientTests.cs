@@ -15,16 +15,15 @@ public class RemoteSigningClientTests
         using var http = new HttpClient(new FakeCa2());
         var client = new RemoteSigningClient(http, Options.Create(new RemoteSigningSettings
         {
-            Enabled = true, AllowedUsername = "qa", BaseUrl = "https://ca2.example.test",
-            UserId = "test", SpId = "service", SpPassword = "fake",
-            SerialNumber = "AB-12", TsaUrl = "https://tsa.example.test"
+            Enabled = true, BaseUrl = "https://ca2.example.test",
+            SpId = "service", SpPassword = "fake",
+            TsaUrl = "https://tsa.example.test"
         }));
 
-        Assert.True(client.CanSign("qa"));
-        Assert.False(client.CanSign("other"));
-        Assert.Equal(new byte[] { 1 }, Assert.Single(await client.GetCertificatesAsync(default)));
-        Assert.Equal("pending", (await client.StartAsync("TX1", "DOC1", new byte[] { 3 }, default)).State);
-        var result = await client.StatusAsync("TX1", "DOC1", default);
+        var account = new SigningAccount("test", "AB-12");
+        Assert.Equal(new byte[] { 1 }, Assert.Single(await client.GetCertificatesAsync(account, default)));
+        Assert.Equal("pending", (await client.StartAsync(account, "TX1", "DOC1", new byte[] { 3 }, default)).State);
+        var result = await client.StatusAsync(account, "TX1", "DOC1", default);
         Assert.Equal("signed", result.State);
         Assert.Equal(new byte[] { 2 }, result.Signature);
     }

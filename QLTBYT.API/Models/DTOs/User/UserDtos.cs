@@ -10,6 +10,8 @@ public class UserListDto
     public int? AccountType { get; set; }
     public string? Role { get; set; }
     public string? OrganizationIds { get; set; }
+    public string? SigningUserId { get; set; }
+    public string? SigningSerialNumber { get; set; }
 }
 
 public class CreateUserRequest
@@ -21,6 +23,8 @@ public class CreateUserRequest
     public string? Email { get; set; }
     public int AccountType { get; set; }
     public string? OrganizationIds { get; set; }
+    public string? SigningUserId { get; set; }
+    public string? SigningSerialNumber { get; set; }
 }
 
 public class UpdateUserRequest
@@ -30,6 +34,8 @@ public class UpdateUserRequest
     public string? Email { get; set; }
     public int? AccountType { get; set; }
     public string? OrganizationIds { get; set; }
+    public string? SigningUserId { get; set; }
+    public string? SigningSerialNumber { get; set; }
     public string? NewPassword { get; set; }
 }
 

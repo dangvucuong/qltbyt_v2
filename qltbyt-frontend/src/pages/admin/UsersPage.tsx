@@ -24,6 +24,8 @@ type UserFormValues = {
   email?: string;
   accountType?: number;
   organizationIdList?: number[];
+  signingUserId?: string;
+  signingSerialNumber?: string;
   newPassword?: string;
 };
 
@@ -61,6 +63,8 @@ export function UsersPage() {
           email: values.email,
           accountType: values.accountType,
           organizationIds,
+          signingUserId: values.signingUserId?.trim() ?? '',
+          signingSerialNumber: values.signingSerialNumber?.trim() ?? '',
           newPassword: values.newPassword?.trim() || undefined,
         };
         // POST thay PUT: IIS/WebDAV trên server hay chặn PUT (405)
@@ -74,6 +78,8 @@ export function UsersPage() {
           email: values.email,
           accountType: values.accountType!,
           organizationIds,
+          signingUserId: values.signingUserId?.trim() ?? '',
+          signingSerialNumber: values.signingSerialNumber?.trim() ?? '',
         };
         await axiosClient.post('/api/users', payload);
       }
@@ -180,6 +186,8 @@ export function UsersPage() {
                             ? undefined
                             : Number(r.accountType),
                         organizationIdList: parseMaDvToIds(r.organizationIds),
+                        signingUserId: r.signingUserId ?? '',
+                        signingSerialNumber: r.signingSerialNumber ?? '',
                         newPassword: undefined,
                       });
                       setOpen(true);
@@ -230,6 +238,12 @@ export function UsersPage() {
           </Form.Item>
           <Form.Item name="phone" label="Điện thoại">
             <Input />
+          </Form.Item>
+          <Form.Item name="signingUserId" label="User ID CA2 RS" extra="Nhập cùng serial chứng thư. Xóa cả hai để bỏ cấu hình ký.">
+            <Input maxLength={128} autoComplete="off" />
+          </Form.Item>
+          <Form.Item name="signingSerialNumber" label="Serial number chứng thư">
+            <Input maxLength={256} autoComplete="off" />
           </Form.Item>
           <Form.Item name="accountType" label="Loại tài khoản" rules={[{ required: true }]}>
             <Select

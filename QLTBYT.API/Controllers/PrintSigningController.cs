@@ -18,18 +18,26 @@ public sealed class PrintSigningController : ControllerBase
     private readonly ICurrentUserService _user;
     private readonly RemoteSigningClient _remote;
     private readonly IFileStorageService _files;
+    private readonly IUserAccountService _accounts;
     private readonly ILogger<PrintSigningController> _logger;
 
     public PrintSigningController(PrintSigningSessions sessions, IReportService reports, IDeviceService devices,
         ICurrentUserService user, RemoteSigningClient remote, IFileStorageService files,
-        ILogger<PrintSigningController> logger)
+        IUserAccountService accounts, ILogger<PrintSigningController> logger)
     {
         (_sessions, _reports, _devices, _user, _remote, _logger) =
             (sessions, reports, devices, user, remote, logger);
         _files = files;
+        _accounts = accounts;
     }
 
-    private bool CanSign => _remote.CanSign(User.FindFirstValue(ClaimTypes.Name));
+    private async Task<SigningAccount?> GetSigningAccountAsync(int userId)
+    {
+        if (!_remote.Enabled) return null;
+        var user = await _accounts.GetUserAsync(userId);
+        return user is { SigningUserId: { Length: > 0 } signingId, SigningSerialNumber: { Length: > 0 } serial }
+            ? new SigningAccount(signingId, serial) : null;
+    }
 
     [HttpPost("preview/{kind}")]
     public async Task<IActionResult> Preview(int deviceId, string kind)
@@ -44,7 +52,7 @@ public sealed class PrintSigningController : ControllerBase
         };
         if (html is null) return NotFound();
 
-        return PreviewResult(userId, deviceId, kind, HtmlSlipPdf.Convert(html));
+        return await PreviewResult(userId, deviceId, kind, HtmlSlipPdf.Convert(html));
     }
 
     [HttpPost("preview/files/{fileId:int}")]
@@ -71,15 +79,16 @@ public sealed class PrintSigningController : ControllerBase
         await source.ReadExactlyAsync(pdf, token);
         if (!pdf.AsSpan(0, 5).SequenceEqual("%PDF-"u8))
             return BadRequest(new { message = "Tệp không có định dạng PDF hợp lệ." });
-        return PreviewResult(userId, deviceId, $"document-{fileId}", pdf, Path.GetFileName(path));
+        return await PreviewResult(userId, deviceId, $"document-{fileId}", pdf, Path.GetFileName(path));
     }
 
-    private IActionResult PreviewResult(int userId, int deviceId, string kind, byte[] pdf, string? fileName = null)
+    private async Task<IActionResult> PreviewResult(int userId, int deviceId, string kind, byte[] pdf, string? fileName = null)
     {
         if (pdf.Length > PrintSigningSessions.MaxPdfBytes)
             return BadRequest(new { message = "Phiếu vượt quá dung lượng cho phép của phiên ký." });
 
-        var session = CanSign ? _sessions.Create(userId, deviceId, kind, pdf) : null;
+        var account = await GetSigningAccountAsync(userId);
+        var session = account is null ? null : _sessions.Create(userId, deviceId, kind, pdf, account);
         Response.Headers.CacheControl = "no-store";
         return Ok(new { sessionId = session?.Id, pdfBase64 = Convert.ToBase64String(pdf), fileName });
     }
@@ -87,9 +96,11 @@ public sealed class PrintSigningController : ControllerBase
     [HttpPost("{id:guid}/sign")]
     public async Task<IActionResult> Start(int deviceId, Guid id, SigningRegion region, CancellationToken token)
     {
-        if (!CanSign || _user.UserId is not int userId) return Forbid();
+        if (_user.UserId is not int userId) return Forbid();
         var session = _sessions.Get(id, userId, deviceId);
         if (session is null || await _devices.GetDeviceByIdAsync(deviceId) is null) return NotFound();
+
+        if (await GetSigningAccountAsync(userId) != session.Account) return Forbid();
 
         await session.Gate.WaitAsync(token);
         var failureMessage = "Không chuẩn bị được yêu cầu ký. Hãy kiểm tra cấu hình CA2 RS.";
@@ -106,13 +117,13 @@ public sealed class PrintSigningController : ControllerBase
             }
 
             failureMessage = "Không lấy được chứng thư từ CA2 RS. Hãy thử lại hoặc báo quản trị viên.";
-            var chain = await _remote.GetCertificatesAsync(token);
+            var chain = await _remote.GetCertificatesAsync(session.Account, token);
             failureMessage = "Không chuẩn bị được chữ ký trên phiếu PDF.";
             session.Prepared = RemoteSignedPdf.Prepare(session.OriginalPdf, region, chain);
             // The provider may have accepted the request even if the HTTP response is lost.
             // Record pending before submitting and only check status after that point.
             session.State = "pending";
-            var result = await _remote.StartAsync(session.TransactionId, session.DocumentId, session.Prepared.RemoteDigest, token);
+            var result = await _remote.StartAsync(session.Account, session.TransactionId, session.DocumentId, session.Prepared.RemoteDigest, token);
             ApplyRemoteResult(session, result);
             return SessionResult(session);
         }
@@ -128,18 +139,20 @@ public sealed class PrintSigningController : ControllerBase
     [HttpPost("{id:guid}/status")]
     public async Task<IActionResult> Status(int deviceId, Guid id, CancellationToken token)
     {
-        if (!CanSign || _user.UserId is not int userId) return Forbid();
+        if (_user.UserId is not int userId) return Forbid();
         var session = _sessions.Get(id, userId, deviceId);
         if (session is null) return NotFound(new { message = "Phiên ký đã hết hạn. Hãy mở lại phiếu." });
         var device = await _devices.GetDeviceByIdAsync(deviceId);
         if (device is null) return NotFound();
+
+        if (await GetSigningAccountAsync(userId) != session.Account) return Forbid();
 
         await session.Gate.WaitAsync(token);
         try
         {
             if (session.State == "pending")
             {
-                var result = await _remote.StatusAsync(session.TransactionId, session.DocumentId, token);
+                var result = await _remote.StatusAsync(session.Account, session.TransactionId, session.DocumentId, token);
                 ApplyRemoteResult(session, result);
             }
 

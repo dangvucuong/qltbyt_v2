@@ -61,6 +61,7 @@ public class UserAccountService : IUserAccountService
         if (exists)
             throw new InvalidOperationException("Tên đăng nhập đã tồn tại.");
 
+        var signing = NormalizeSigningAccount(request.SigningUserId, request.SigningSerialNumber);
         var entity = new UserAccount
         {
             Username = username,
@@ -70,6 +71,8 @@ public class UserAccountService : IUserAccountService
             Email = request.Email?.Trim(),
             AccountType = request.AccountType,
             OrganizationIds = OrganizationScopeHelper.NormalizeOrganizationIds(request.OrganizationIds),
+            SigningUserId = signing?.UserId,
+            SigningSerialNumber = signing?.SerialNumber,
             Admin = request.AccountType == 0 ? 1 : 0
         };
         _context.UserAccounts.Add(entity);
@@ -83,6 +86,14 @@ public class UserAccountService : IUserAccountService
         var entity = await _context.UserAccounts.FirstOrDefaultAsync(u => u.Id == id);
         if (entity is null)
             return null;
+
+        if (request.SigningUserId is not null || request.SigningSerialNumber is not null)
+        {
+            var signing = NormalizeSigningAccount(request.SigningUserId ?? entity.SigningUserId,
+                request.SigningSerialNumber ?? entity.SigningSerialNumber);
+            entity.SigningUserId = signing?.UserId;
+            entity.SigningSerialNumber = signing?.SerialNumber;
+        }
 
         if (request.FullName is not null)
             entity.FullName = request.FullName.Trim();
@@ -166,6 +177,19 @@ public class UserAccountService : IUserAccountService
         return false;
     }
 
+    private static SigningAccount? NormalizeSigningAccount(string? userId, string? serial)
+    {
+        userId = userId?.Trim();
+        serial = serial?.Trim();
+        if (string.IsNullOrEmpty(userId) && string.IsNullOrEmpty(serial)) return null;
+        if (string.IsNullOrEmpty(userId) || userId.Length > 128 || string.IsNullOrEmpty(serial))
+            throw new InvalidOperationException("Hãy nhập cả User ID CA2 RS và serial chứng thư. User ID tối đa 128 ký tự.");
+        var normalized = new string(serial.Where(c => !char.IsWhiteSpace(c) && c != '-' && c != ':').ToArray());
+        if (normalized.Length is < 1 or > 128 || normalized.Any(c => !Uri.IsHexDigit(c)))
+            throw new InvalidOperationException("Serial chứng thư phải là mã hexadecimal hợp lệ.");
+        return new SigningAccount(userId, normalized.ToUpperInvariant());
+    }
+
     private static UserListDto Map(UserAccount u) => new()
     {
         Id = u.Id,
@@ -175,6 +199,8 @@ public class UserAccountService : IUserAccountService
         Email = u.Email,
         AccountType = u.AccountType,
         Role = RoleMapper.ResolveRole(u),
+        SigningUserId = u.SigningUserId,
+        SigningSerialNumber = u.SigningSerialNumber,
         OrganizationIds = u.OrganizationIds
     };
 }

@@ -34,6 +34,9 @@ public class UserAccount
     [Column("LoaiTK")]
     public int? AccountType { get; set; }
 
+    public string? SigningUserId { get; set; }
+    public string? SigningSerialNumber { get; set; }
+
     [Column("MaDV")]
     public string? OrganizationIds { get; set; }
 }

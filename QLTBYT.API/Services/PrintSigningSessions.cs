@@ -10,9 +10,9 @@ public sealed class PrintSigningSessions : IDisposable
     public const int MaxPdfBytes = 4 * 1024 * 1024;
     private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = 256 * 1024 * 1024 });
 
-    public PrintSigningSession? Create(int userId, int deviceId, string kind, byte[] pdf)
+    public PrintSigningSession? Create(int userId, int deviceId, string kind, byte[] pdf, SigningAccount account)
     {
-        var session = new PrintSigningSession(Guid.NewGuid(), userId, deviceId, kind, pdf);
+        var session = new PrintSigningSession(Guid.NewGuid(), userId, deviceId, kind, pdf, account);
         _cache.Set(session.Id, session, new MemoryCacheEntryOptions
         {
             Size = 2L * pdf.Length + 128 * 1024,
@@ -28,7 +28,7 @@ public sealed class PrintSigningSessions : IDisposable
     public void Dispose() => _cache.Dispose();
 }
 
-public sealed record PrintSigningSession(Guid Id, int UserId, int DeviceId, string Kind, byte[] OriginalPdf)
+public sealed record PrintSigningSession(Guid Id, int UserId, int DeviceId, string Kind, byte[] OriginalPdf, SigningAccount Account)
 {
     internal SemaphoreSlim Gate { get; } = new(1);
     internal string TransactionId { get; } =

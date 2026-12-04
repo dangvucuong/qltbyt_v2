@@ -5,6 +5,8 @@ using QLTBYT.API.Configuration;
 
 namespace QLTBYT.API.Services;
 
+public sealed record SigningAccount(string UserId, string SerialNumber);
+
 public sealed class RemoteSigningClient
 {
     private readonly HttpClient _http;
@@ -16,19 +18,17 @@ public sealed class RemoteSigningClient
         _settings = options.Value;
     }
 
-    public bool CanSign(string? username) =>
-        _settings.Enabled && !string.IsNullOrWhiteSpace(_settings.AllowedUsername) &&
-        string.Equals(_settings.AllowedUsername, username, StringComparison.OrdinalIgnoreCase);
+    public bool Enabled => _settings.Enabled;
 
     public string TsaUrl => _settings.TsaUrl;
 
-    public async Task<byte[][]> GetCertificatesAsync(CancellationToken token)
+    public async Task<byte[][]> GetCertificatesAsync(SigningAccount account, CancellationToken token)
     {
         if (!Uri.TryCreate(TsaUrl, UriKind.Absolute, out var tsa) || tsa.Scheme is not ("https" or "http"))
             throw new InvalidOperationException("Chưa cấu hình máy chủ dấu thời gian.");
-        var response = await PostAsync("/rssp/v2/neac/get_certificate", new()
+        var response = await PostAsync(account, "/rssp/v2/neac/get_certificate", new()
         {
-            ["serial_number"] = NormalizeSerial(_settings.SerialNumber),
+            ["serial_number"] = NormalizeSerial(account.SerialNumber),
             ["transaction_id"] = ""
         }, token);
         if (Code(response) == 200 && response.TryGetProperty("data", out var data) &&
@@ -36,7 +36,7 @@ public sealed class RemoteSigningClient
         {
             foreach (var cert in certs.EnumerateArray())
             {
-                if (NormalizeSerial(Text(cert, "serial_number")) != NormalizeSerial(_settings.SerialNumber))
+                if (NormalizeSerial(Text(cert, "serial_number")) != NormalizeSerial(account.SerialNumber))
                     continue;
                 if (Text(cert, "cert_data") is not { Length: > 0 } leaf) break;
                 cert.TryGetProperty("chain_data", out var chain);
@@ -47,11 +47,11 @@ public sealed class RemoteSigningClient
         throw new InvalidOperationException("CA2 RS không trả chứng thư khớp với cấu hình ký.");
     }
 
-    public async Task<RemoteSigningResult> StartAsync(string transaction, string document, byte[] digest, CancellationToken token)
+    public async Task<RemoteSigningResult> StartAsync(SigningAccount account, string transaction, string document, byte[] digest, CancellationToken token)
     {
-        var result = await PostAsync("/api/data/sign", new()
+        var result = await PostAsync(account, "/api/data/sign", new()
         {
-            ["serial_number"] = NormalizeSerial(_settings.SerialNumber),
+            ["serial_number"] = NormalizeSerial(account.SerialNumber),
             ["transaction_id"] = transaction,
             ["time_stamp"] = "",
             ["urlWebhook"] = "",
@@ -61,22 +61,22 @@ public sealed class RemoteSigningClient
         return ReadResult(result, transaction, document);
     }
 
-    public async Task<RemoteSigningResult> StatusAsync(string transaction, string document, CancellationToken token)
+    public async Task<RemoteSigningResult> StatusAsync(SigningAccount account, string transaction, string document, CancellationToken token)
     {
-        var result = await PostAsync("/api/data/status", new() { ["transaction_id"] = transaction }, token);
+        var result = await PostAsync(account, "/api/data/status", new() { ["transaction_id"] = transaction }, token);
         return ReadResult(result, transaction, document);
     }
 
-    private async Task<JsonElement> PostAsync(string path, Dictionary<string, object?> payload, CancellationToken token)
+    private async Task<JsonElement> PostAsync(SigningAccount account, string path, Dictionary<string, object?> payload, CancellationToken token)
     {
         if (!Uri.TryCreate(_settings.BaseUrl, UriKind.Absolute, out var origin) || origin.Scheme != Uri.UriSchemeHttps ||
             string.IsNullOrWhiteSpace(_settings.SpId) || string.IsNullOrWhiteSpace(_settings.SpPassword) ||
-            string.IsNullOrWhiteSpace(_settings.UserId) || string.IsNullOrWhiteSpace(_settings.SerialNumber))
+            string.IsNullOrWhiteSpace(account.UserId) || string.IsNullOrWhiteSpace(account.SerialNumber))
             throw new InvalidOperationException("Cấu hình CA2 RS trên máy chủ chưa đầy đủ.");
 
         payload["sp_id"] = _settings.SpId;
         payload["sp_password"] = _settings.SpPassword;
-        payload["user_id"] = _settings.UserId;
+        payload["user_id"] = account.UserId;
         // CA2 RS requires Content-Length and returns HTTP 500 for a chunked JSON body.
         using var content = new ByteArrayContent(JsonSerializer.SerializeToUtf8Bytes(payload));
         content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
