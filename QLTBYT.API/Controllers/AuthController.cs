@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Auth;
+using QLTBYT.API.Models.DTOs.User;
 using QLTBYT.API.Services;
 
 namespace QLTBYT.API.Controllers;
@@ -54,6 +55,36 @@ public class AuthController : ControllerBase
         }
 
         return Ok(ApiResponse<UserInfoDto>.CreateSuccess(info));
+    }
+
+    [Authorize]
+    [HttpGet("me/signing-profile")]
+    public async Task<ActionResult<ApiResponse<SigningProfileDto>>> GetSigningProfile(
+        [FromServices] ICurrentUserService currentUser, [FromServices] IUserAccountService accounts)
+    {
+        if (currentUser.UserId is not > 0) return Unauthorized();
+        var profile = await accounts.GetSigningProfileAsync(currentUser.UserId.Value);
+        if (profile is null) return NotFound();
+        return Ok(ApiResponse<SigningProfileDto>.CreateSuccess(profile));
+    }
+
+    [Authorize]
+    [HttpPost("me/signing-profile")]
+    public async Task<ActionResult<ApiResponse<SigningProfileDto>>> SaveSigningProfile(
+        [FromServices] ICurrentUserService currentUser, [FromServices] IUserAccountService accounts,
+        [FromBody] SigningProfileDto request)
+    {
+        if (currentUser.UserId is not > 0) return Unauthorized();
+        try
+        {
+            var profile = await accounts.SaveSigningProfileAsync(currentUser.UserId.Value, request);
+            if (profile is null) return NotFound();
+            return Ok(ApiResponse<SigningProfileDto>.CreateSuccess(profile, "Đã lưu thông tin ký số."));
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<SigningProfileDto>.CreateFail(ex.Message));
+        }
     }
 
     [Authorize]

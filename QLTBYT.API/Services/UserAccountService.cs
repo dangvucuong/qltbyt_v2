@@ -9,6 +9,8 @@ namespace QLTBYT.API.Services;
 
 public interface IUserAccountService
 {
+    Task<SigningProfileDto?> GetSigningProfileAsync(int id);
+    Task<SigningProfileDto?> SaveSigningProfileAsync(int id, SigningProfileDto request);
     Task<List<UserListDto>> GetUsersAsync();
     Task<UserListDto?> GetUserAsync(int id);
     Task<UserListDto> CreateUserAsync(CreateUserRequest request);
@@ -44,6 +46,24 @@ public class UserAccountService : IUserAccountService
     {
         var u = await _context.UserAccounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         return u is null ? null : Map(u);
+    }
+
+    public Task<SigningProfileDto?> GetSigningProfileAsync(int id) =>
+        _context.UserAccounts.AsNoTracking().Where(user => user.Id == id)
+            .Select(user => new SigningProfileDto(user.SigningUserId, user.SigningSerialNumber))
+            .FirstOrDefaultAsync();
+
+    public async Task<SigningProfileDto?> SaveSigningProfileAsync(int id, SigningProfileDto request)
+    {
+        var signing = NormalizeSigningAccount(request.SigningUserId, request.SigningSerialNumber);
+        var user = await _context.UserAccounts.FirstOrDefaultAsync(account => account.Id == id);
+        if (user is null) return null;
+
+        user.SigningUserId = signing?.UserId;
+        user.SigningSerialNumber = signing?.SerialNumber;
+        await SaveUserChangesAsync();
+        await _audit.WriteAsync(id, "Cập nhật thông tin ký số cá nhân");
+        return new SigningProfileDto(user.SigningUserId, user.SigningSerialNumber);
     }
 
     public async Task<UserListDto> CreateUserAsync(CreateUserRequest request)

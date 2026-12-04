@@ -50,6 +50,7 @@
 - Database local `db_QLTBYT` còn 22 thiết bị: 20 máy giữ lại và 2 máy QA. API đang chạy cần khởi động lại mới có bản kiểm kê mới
 
 ## Done (recent)
+- 2026-12-04 Thêm chức năng tự lưu User ID CA2 RS và serial chứng thư tại trang Tài khoản cá nhân.
 - 2026-12-04 Thêm `docs/HUONG_DAN_KY_SO.pdf` và cập nhật chương ký số trong `docs/HUONG_DAN_SU_DUNG_TOAN_HE_THONG.pdf`.
 - 2026-12-04 Quản trị tài khoản lưu User ID CA2 RS và serial chứng thư. Phiên ký dùng thông tin của tài khoản đăng nhập. Đã áp dụng `scripts/patch_user_signing_profile.sql` trên dev và chuyển cấu hình thử vào tài khoản admin local.
 - 2026-12-04 Hiển thị tên file trong Tài liệu thiết bị và nối nút Ký số PDF với luồng khoanh vùng, duyệt PIN CA2 RS và lưu bản ký mới. Người dùng xác nhận mở được PDF từ tab Tài liệu sau khi cập nhật backend.

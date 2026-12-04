@@ -1,5 +1,7 @@
 namespace QLTBYT.API.Models.DTOs.User;
 
+public sealed record SigningProfileDto(string? SigningUserId, string? SigningSerialNumber);
+
 public class UserListDto
 {
     public int Id { get; set; }
