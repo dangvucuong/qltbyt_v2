@@ -60,7 +60,10 @@ builder.Services.AddScoped<IReportService, ReportService>();
 builder.Services.AddScoped<IAdminMasterDataService, AdminMasterDataService>();
 builder.Services.AddScoped<ILegalDocumentService, LegalDocumentService>();
 builder.Services.AddScoped<IWarehouseService, WarehouseService>();
-builder.Services.AddScoped<IPdfSignatureService, PdfSignatureService>();
+builder.Services.Configure<RemoteSigningSettings>(builder.Configuration.GetSection("RemoteSigning"));
+builder.Services.AddSingleton<PrintSigningSessions>();
+builder.Services.AddHttpClient<RemoteSigningClient>(client => client.Timeout = TimeSpan.FromSeconds(20))
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IEmailNotificationService, MailKitEmailNotificationService>();
 builder.Services.AddSingleton<IFirebasePushService, FirebasePushNotificationService>();
@@ -68,7 +71,6 @@ builder.Services.AddScoped<IIncidentAlertService, IncidentAlertService>();
 if (builder.Configuration.GetValue("InspectionReminders:LegacyJobEnabled", true))
     builder.Services.AddHostedService<DeviceExpiryNotificationJob>();
 builder.Services.AddSingleton<JwtHelper>();
-builder.Services.AddHostedService<DevelopmentDataSeeder>();
 
 if (builder.Environment.IsProduction())
 {

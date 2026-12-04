@@ -1,21 +1,32 @@
 import { Button, Empty } from 'antd';
 import { RollbackOutlined } from '@ant-design/icons';
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { PageHeader } from '@/components/PageHeader';
 import { fetchPrintPdf, isPrintKind, PRINT_TITLES, printPath } from '@/utils/openPrintHtml';
+import axiosClient from '@/api/axiosClient';
+import { useAuthStore } from '@/store/authStore';
+import { userMessage } from '@/utils/userMessage';
+
+const PrintSigningPanel = lazy(() => import('./PrintSigningPanel').then(module => ({
+  default: module.PrintSigningPanel,
+})));
 
 /** Xem phiếu PDF toàn trang. Chỗ gắn ký số sẽ nằm trên trang này. */
 export function DevicePrintPage() {
-  const { id, kind: kindParam } = useParams();
+  const { id, kind: kindParam, fileId } = useParams();
   const deviceId = Number(id);
   const kind = isPrintKind(kindParam) ? kindParam : null;
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [fileName, setFileName] = useState<string | null>(null);
+  const role = useAuthStore((state) => state.user?.role);
+  const canMaintain = role === 'Admin' || role === 'Technician';
 
   useEffect(() => {
-    if (!kind || !Number.isFinite(deviceId) || deviceId <= 0) {
+    if ((!kind && !(fileId && canMaintain && /^\d+$/.test(fileId))) || !Number.isFinite(deviceId) || deviceId <= 0) {
       setError('Không tìm thấy phiếu');
       return;
     }
@@ -23,19 +34,36 @@ export function DevicePrintPage() {
     let objectUrl: string | null = null;
     let cancelled = false;
     setPdfUrl(null);
+    setSessionId(null);
+    setFileName(null);
     setError(null);
 
     (async () => {
       try {
-        const blob = await fetchPrintPdf(printPath(deviceId, kind));
+        let blob: Blob;
+        if (canMaintain) {
+          const source = fileId ? `files/${fileId}` : kind;
+          const { data } = await axiosClient.post<{ sessionId: string | null; pdfBase64: string; fileName?: string }>(
+            `/api/devices/${deviceId}/print-signing/preview/${source}`,
+          );
+          const bytes = Uint8Array.from(atob(data.pdfBase64), (character) => character.charCodeAt(0));
+          blob = new Blob([bytes], { type: 'application/pdf' });
+          if (!cancelled) {
+            setSessionId(data.sessionId);
+            setFileName(data.fileName ?? null);
+          }
+        } else {
+          if (!kind) return;
+          blob = await fetchPrintPdf(printPath(deviceId, kind));
+        }
         objectUrl = URL.createObjectURL(blob);
         if (cancelled) {
           URL.revokeObjectURL(objectUrl);
           return;
         }
         setPdfUrl(objectUrl);
-      } catch {
-        if (!cancelled) setError('Không tạo được file PDF');
+      } catch (e) {
+        if (!cancelled) setError(userMessage(e, fileId ? 'Không mở được tài liệu PDF.' : 'Không tạo được file PDF.'));
       }
     })();
 
@@ -43,9 +71,9 @@ export function DevicePrintPage() {
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [deviceId, kind]);
+  }, [deviceId, kind, fileId, canMaintain]);
 
-  const title = kind ? PRINT_TITLES[kind] : 'Phiếu in';
+  const title = fileName ?? (kind ? PRINT_TITLES[kind] : 'Ký số tài liệu');
 
   return (
     <div className="device-print-page">
@@ -62,7 +90,7 @@ export function DevicePrintPage() {
           </Link>
         }
       />
-      <div className="device-print-frame">
+      <div className="device-print-frame" style={sessionId ? { overflow: 'auto' } : undefined}>
         {error && (
           <div className="device-print-state">
             <Empty description={error} />
@@ -70,7 +98,11 @@ export function DevicePrintPage() {
         )}
         {!error && !pdfUrl && <LoadingCenter />}
         {!error && pdfUrl && (
-          <iframe title={title} src={pdfUrl} className="device-print-iframe" />
+          sessionId ? (
+            <Suspense fallback={<LoadingCenter />}>
+              <PrintSigningPanel key={sessionId} deviceId={deviceId} sessionId={sessionId} pdfUrl={pdfUrl} />
+            </Suspense>
+          ) : <iframe title={title} src={pdfUrl} className="device-print-iframe" />
         )}
       </div>
     </div>

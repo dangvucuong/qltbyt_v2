@@ -246,19 +246,6 @@ export function DeviceDetailPage() {
     enabled: transferOpen,
   });
 
-  const signPdfMutation = useMutation({
-    mutationFn: async (fileId: number) => {
-      await axiosClient.post(`/api/devices/files/${fileId}/sign-pdf`);
-    },
-    onSuccess: () => {
-      message.success('Ký số PDF thành công');
-      queryClient.invalidateQueries({ queryKey: ['device', deviceId] });
-    },
-    onError: (err: { response?: { data?: { message?: string } } }) => {
-      message.error(err.response?.data?.message ?? 'Ký số thất bại');
-    },
-  });
-
   const uploadMutation = useMutation({
     mutationFn: async (file: File) => {
       const form = new FormData();
@@ -699,13 +686,12 @@ export function DeviceDetailPage() {
                     renderItem={(f) => (
                       <List.Item
                         actions={
-                          canMaintain && f.path?.toLowerCase().includes('.pdf')
+                          canMaintain && f.path?.toLowerCase().endsWith('.pdf')
                             ? [
                                 <Button
                                   key="sign"
                                   size="small"
-                                  loading={signPdfMutation.isPending}
-                                  onClick={() => signPdfMutation.mutate(f.id)}
+                                  onClick={() => navigate(`/devices/${deviceId}/files/${f.id}/sign`)}
                                 >
                                   Ký số PDF
                                 </Button>,
@@ -714,8 +700,8 @@ export function DeviceDetailPage() {
                         }
                       >
                         <FileOutlined style={{ marginRight: 8, color: '#1D7ABF' }} />
-                        <a href={fileUrl(f.path)} target="_blank" rel="noreferrer">
-                          {f.description || f.path}
+                        <a href={fileUrl(f.path)} target="_blank" rel="noreferrer" title={f.description}>
+                          {f.path?.split(/[/\\]/).pop() || f.description || 'Tài liệu'}
                         </a>
                       </List.Item>
                     )}

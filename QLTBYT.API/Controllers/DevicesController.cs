@@ -18,7 +18,6 @@ public class DevicesController : ControllerBase
     private readonly IDeviceEventService _deviceEventService;
     private readonly ILegalDocumentService _legalDocumentService;
     private readonly IFileStorageService _fileStorage;
-    private readonly IPdfSignatureService _pdfSignature;
     private readonly IUsageLogService _usageLogService;
 
     public DevicesController(
@@ -26,14 +25,12 @@ public class DevicesController : ControllerBase
         IDeviceEventService deviceEventService,
         ILegalDocumentService legalDocumentService,
         IFileStorageService fileStorage,
-        IPdfSignatureService pdfSignature,
         IUsageLogService usageLogService)
     {
         _deviceService = deviceService;
         _deviceEventService = deviceEventService;
         _legalDocumentService = legalDocumentService;
         _fileStorage = fileStorage;
-        _pdfSignature = pdfSignature;
         _usageLogService = usageLogService;
     }
 
@@ -243,22 +240,6 @@ public class DevicesController : ControllerBase
         return Ok(ApiResponse<DeviceFileDto>.CreateSuccess(dto, "Lưu ảnh chụp thành công."));
     }
 
-    [HttpPost("files/{fileId:int}/sign-pdf")]
-    [Authorize(Policy = "TechnicianAndAbove")]
-    public async Task<ActionResult<ApiResponse<DeviceFileDto>>> SignPdf(int fileId)
-    {
-        var signer = User.Identity?.Name ?? "Kỹ thuật";
-        try
-        {
-            var dto = await _pdfSignature.SignDeviceFileAsync(fileId, signer);
-            if (dto is null) return NotFound(ApiResponse<DeviceFileDto>.CreateFail("Không tìm thấy file."));
-            return Ok(ApiResponse<DeviceFileDto>.CreateSuccess(dto, "Ký số PDF thành công."));
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(ApiResponse<DeviceFileDto>.CreateFail(ex.Message));
-        }
-    }
     [HttpPost("{id:int}/transfer")]
     [Authorize(Policy = "TechnicianAndAbove")]
     public async Task<ActionResult<ApiResponse<DeviceDetailDto>>> Transfer(int id, [FromBody] TransferDeviceRequest request)

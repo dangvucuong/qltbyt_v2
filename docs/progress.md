@@ -16,6 +16,7 @@
    - Gửi SMTP cho admin và kỹ thuật viên phụ trách khoa/phòng. Lưu trạng thái theo thiết bị, kỳ kiểm định và người nhận để tránh gửi lặp, thử lại khi lỗi.
    - Nghiệm thu khi không có phiên đăng nhập, với nhiều mốc nhắc, đúng phạm vi người nhận và chạy lại không gửi trùng.
    - Bước tiếp theo: cài Windows Service ở chế độ DryRun trên server và nghiệm thu SMTP thật. Xem `QLTBYT.Reminders/README.md`.
+6. Nghiệm thu ký số phiếu PSC, BCKT và PNT trên CA2 RS với tài khoản thử. Duyệt PIN trên app CA2 RS, mở PDF đã lưu để kiểm tra chữ ký và TSA.
 
 ## Decisions
 - Nhập Excel thiết bị: đối chiếu khoa/phòng theo tên duy nhất hoặc ID. Mã trùng hoặc dòng sai chặn cả lô, hiển thị dòng lỗi và cách sửa.
@@ -49,18 +50,13 @@
 - Database local `db_QLTBYT` còn 22 thiết bị: 20 máy giữ lại và 2 máy QA. API đang chạy cần khởi động lại mới có bản kiểm kê mới
 
 ## Done (recent)
+- 2026-12-04 Hiển thị tên file trong Tài liệu thiết bị và nối nút Ký số PDF với luồng khoanh vùng, duyệt PIN CA2 RS và lưu bản ký mới. Người dùng xác nhận mở được PDF từ tab Tài liệu sau khi cập nhật backend.
+- 2026-12-04 Nhúng font Unicode cho chữ ký PDF. Lần tra cứu kết quả đầu sau 1,5 giây, các lần sau đợi 3 giây kể từ khi nhận phản hồi.
+- 2026-12-04 Người dùng xác nhận ký CA2 RS thành công. Thêm loading khi chờ và tự hiển thị PDF đã ký trong trang xem phiếu.
+- 2026-12-04 Sửa gọi CA2 RS bằng JSON có Content-Length và hiển thị lỗi ký theo từng bước. Đã đối chiếu get_certificate trả HTTP 200 với Content-Length.
+- 2026-12-04 Bỏ tự chạy tác vụ tạo tài khoản và dữ liệu mẫu khi khởi động API dev.
+- 2026-12-04 Nối xem phiếu, khoanh vùng, gọi ký CA2 RS và lưu PDF có TSA. Kiểm thử API giả lập và xác minh PDF với chứng thư thử. Phiên phase test lưu trong bộ nhớ, cấu hình tài khoản ký thử chỉ đặt ở dev.
 - Hoàn tất bước 4 cho email nhắc kiểm định. Worker độc lập đã chạy qua SQL QA và SMTP giả lập, xác nhận phạm vi người nhận và không gửi lặp khi chạy lại. Thêm nút Sửa thiết bị trên trang chi tiết.
 - Hoàn tất bước 3 cho email nhắc kiểm định. Hồ sơ thiết bị cho đặt số ngày nhắc và hiển thị giá trị áp dụng. Kiểm thử API trên SQL QA với giá trị 0, 30, để trống và số âm.
 - Hoàn tất bước 2 cho email nhắc kiểm định. Kiểm thử và áp dụng `scripts/patch_inspection_reminders.sql` vào SQL local. Trường trống dùng mặc định 90 ngày, giá trị 0 nhắc đúng ngày, bảng gửi chặn trùng theo thiết bị, kỳ và người nhận.
 - 2026-12-03 Hoàn tất nút mở/tắt camera và bộ đọc QR dự phòng. Người dùng đã xác nhận quét thành công trên điện thoại.
-- 2026-12-02 Gom cập nhật nhập Excel, Quét QR, khởi động API và hướng dẫn PDF vào bản cập nhật Git.
-- 2026-12-02 Tạo `docs/HUONG_DAN_SU_DUNG_TOAN_HE_THONG.pdf` với mục lục liên kết và 20 chương.
-- 2026-12-02 Bỏ chạy bản vá cột mật khẩu khi khởi động API. Giữ `scripts/patch_matkhau_bcrypt.sql` cho DB cũ.
-- 2026-12-02 Tách thông báo HTTP, hỗ trợ quét QR và quyền camera trong `qltbyt-frontend/src/pages/scan/QrScanPage.tsx`.
-- 2026-12-02 Tạo `docs/HUONG_DAN_NHAN_SU.pdf`, `docs/HUONG_DAN_KHO_TVT.pdf`, `docs/HUONG_DAN_DON_VI.pdf`, `docs/HUONG_DAN_DANH_MUC.pdf` và `docs/HUONG_DAN_NHAT_KY_HE_THONG.pdf`.
-- 2026-12-02 Tạo `docs/HUONG_DAN_BAO_CAO_SO_LIEU.pdf`, `docs/HUONG_DAN_GOI_THAU_BAN_SUA.pdf` và `docs/HUONG_DAN_HO_SO_PHAP_LY.pdf`. Kiểm tra trực tiếp ảnh trang 2 của bản gói thầu.
-- 2026-12-02 Tạo `docs/HUONG_DAN_QUET_QR.pdf`, `docs/HUONG_DAN_KIEM_KE_TAI_SAN.pdf` và `docs/HUONG_DAN_NHAT_KY_SU_DUNG.pdf`.
-- 2026-12-02 Tạo `docs/HUONG_DAN_THIET_BI.pdf` cho danh sách, hồ sơ thiết bị và các chức năng con.
-- 2026-12-02 Tạo `docs/HUONG_DAN_XU_LY_SU_CO.pdf` với ảnh chụp giao diện và các bước thao tác.
-- 2026-12-02 Dùng chung popup nhập Excel và thêm `docs/excel-templates/Kiem_thu_Import_khoa_phong.xlsx`, `docs/excel-templates/Kiem_thu_Import_vat_tu.xlsx`.
-- 2026-12-02 Chặn mã thiết bị trùng khi nhập Excel, thêm bảng đánh dấu dòng lỗi và cập nhật hướng dẫn mẫu.

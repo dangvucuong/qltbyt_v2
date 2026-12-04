@@ -40,6 +40,7 @@ export function App() {
             <Route path="/devices" element={<DeviceListPage />} />
             <Route path="/devices/new" element={<DeviceFormPage />} />
             <Route path="/devices/:id/print/:kind" element={<DevicePrintPage />} />
+            <Route path="/devices/:id/files/:fileId/sign" element={<DevicePrintPage />} />
             <Route path="/devices/:id" element={<DeviceDetailPage />} />
             <Route path="/devices/:id/edit" element={<DeviceFormPage />} />
             <Route path="/events" element={<EventListPage />} />
