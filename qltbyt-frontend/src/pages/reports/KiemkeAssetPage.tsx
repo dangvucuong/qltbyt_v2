@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { hasPermission } from '@/utils/permissions';
 import {
   Alert,
   Button,
@@ -97,8 +98,8 @@ type InventoryFilters = {
 
 export function KiemkeAssetPage() {
   const user = useAuthStore((s) => s.user);
-  const isStaff = user?.role === 'Admin' || user?.role === 'Technician';
-  const hideAmount = user?.role === 'User';
+  const isStaff = hasPermission(user, 'inventory.read_financial', user?.role === 'Admin' || user?.role === 'Technician');
+  const hideAmount = !isStaff;
 
   const [departmentOrgId, setDepartmentOrgId] = useState<number | undefined>();
   const [deptPage, setDeptPage] = useState(1);
@@ -297,7 +298,7 @@ export function KiemkeAssetPage() {
                 setDeptPage(1);
               }}
             />
-            <Button type="primary" icon={<FileExcelOutlined />} onClick={onExportDepartment}>
+            <Button disabled={!hasPermission(user, 'inventory.export', true)} type="primary" icon={<FileExcelOutlined />} onClick={onExportDepartment}>
               Xuất Excel theo khoa
             </Button>
           </Space>
@@ -351,7 +352,7 @@ export function KiemkeAssetPage() {
               </Form.Item>
             </Col>
             <Col xs={24} md={8}>
-              <Form.Item label="Vị trí (CS1 - CS2)">
+              <Form.Item label="Vị trí">
                 <Select allowClear placeholder="Tất cả" options={LOCATION_OPTIONS} value={location} onChange={(v) => setLocation(v ?? undefined)} />
               </Form.Item>
             </Col>
@@ -410,7 +411,7 @@ export function KiemkeAssetPage() {
               Áp dụng bộ lọc
             </Button>
             <Button icon={<FileExcelOutlined />} onClick={onExportInventory}
-              disabled={!inventoryQuery.isSuccess || inventoryQuery.isFetching}>
+              disabled={!hasPermission(user, 'inventory.export', true) || !inventoryQuery.isSuccess || inventoryQuery.isFetching}>
               Xuất Excel theo kết quả
             </Button>
           </Space>

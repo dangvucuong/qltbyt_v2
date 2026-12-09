@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Dashboard;
 using QLTBYT.API.Services;
@@ -8,7 +9,8 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/dashboard")]
-[Authorize(Policy = "AllUsers")]
+[Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DashboardRead)]
+[ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
 public class DashboardController : ControllerBase
 {
     private readonly IDashboardService _dashboardService;

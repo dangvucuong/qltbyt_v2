@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using QLTBYT.API.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Device;
@@ -9,7 +10,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/events")]
-[Authorize(Policy = "AllUsers")]
+[ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
 public class EventsController : ControllerBase
 {
     private readonly IDeviceEventService _eventService;
@@ -20,6 +21,7 @@ public class EventsController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceEventsRead)]
     public async Task<ActionResult<ApiResponse<PagedResult<EventListDto>>>> GetEvents(
         [FromQuery] EventQueryParams query)
     {
@@ -28,7 +30,7 @@ public class EventsController : ControllerBase
     }
 
     [HttpGet("keywords")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.EventKeywordsRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<EventKeywordDto>>>> GetKeywords()
     {
         var list = await _eventService.GetKeywordsAsync();
@@ -36,7 +38,7 @@ public class EventsController : ControllerBase
     }
 
     [HttpPost("keywords")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.EventKeywordsCreate)]
     public async Task<ActionResult<ApiResponse<EventKeywordDto>>> AddKeyword([FromBody] CreateEventKeywordRequest request)
     {
         try
@@ -51,6 +53,7 @@ public class EventsController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceEventsRead)]
     public async Task<ActionResult<ApiResponse<EventDetailDto>>> GetEvent(int id)
     {
         var item = await _eventService.GetEventByIdAsync(id);
@@ -63,6 +66,7 @@ public class EventsController : ControllerBase
     }
 
     [HttpGet("{id:int}/files")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceEventsRead)]
     public async Task<ActionResult<ApiResponse<List<DeviceFileDto>>>> GetEventFiles(int id)
     {
         var list = await _eventService.GetIncidentFilesForEventAsync(id);
@@ -70,7 +74,7 @@ public class EventsController : ControllerBase
     }
 
     [HttpPost("{id:int}/files")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.EventFilesPolicy)]
     [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<DeviceFileDto>>> UploadEventFile(
         int id,
@@ -93,7 +97,7 @@ public class EventsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceEventsUpdate)]
     public async Task<ActionResult<ApiResponse<EventDetailDto>>> ResolveEvent(
         int id,
         [FromBody] ResolveEventRequest request)

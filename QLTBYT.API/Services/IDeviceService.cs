@@ -20,6 +20,7 @@ public interface IDeviceService
     Task<DeviceDetailDto?> UpdateQrAsync(int id, UpdateDeviceQrRequest request);
     Task<List<DeviceSupplyDto>> GetSuppliesAsync(int deviceId);
     Task<DeviceSupplyDto> AddSupplyAsync(int deviceId, CreateDeviceSupplyRequest request);
+    Task<int> ImportSuppliesExcelAsync(int deviceId, Stream stream);
     Task<bool> DeleteSupplyAsync(int deviceId, int supplyId);
     Task<int> ImportDevicesFromExcelAsync(Stream stream);
 }

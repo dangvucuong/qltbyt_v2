@@ -33,7 +33,7 @@ import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { MEASURE_COLORS, colorsForLabels } from '@/utils/chartColors';
 import { useAuthStore } from '@/store/authStore';
-import { canAccessAdmin, canAccessReports, getAccountType } from '@/utils/permissions';
+import { hasPermission, canAccessAdmin, canAccessReports, getAccountType } from '@/utils/permissions';
 import { userMessage } from '@/utils/userMessage';
 import { brand } from '@/theme/appTheme';
 
@@ -63,7 +63,7 @@ function Shortcut({ to, icon, title, description, primary }: {
 export function DashboardPage() {
   const user = useAuthStore(s => s.user);
   const isLeadership = getAccountType(user) === 0;
-  const canResolve = user?.role === 'Admin' || user?.role === 'Technician';
+  const canResolve = hasPermission(user, 'device_events.update', user?.role === 'Admin' || user?.role === 'Technician');
   const showReports = canAccessReports(user);
   const showAdmin = canAccessAdmin(user);
   const summaryQuery = useQuery({

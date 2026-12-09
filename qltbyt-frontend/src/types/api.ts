@@ -20,6 +20,9 @@ export interface UserInfo {
   role: string;
   accountType?: number;
   organizationIds?: string;
+  assignedRole?: { id: number; code: string; name: string; isActive: boolean } | null;
+  permissions?: string[];
+  permissionModeEnabled?: boolean;
 }
 
 export interface LoginResponse {

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using iText.Signatures;
 using QLTBYT.API.Helpers;
 using QLTBYT.API.Services;
@@ -9,7 +10,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/devices/{deviceId:int}/print-signing")]
-[Authorize(Policy = "TechnicianAndAbove")]
+[ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
 public sealed class PrintSigningController : ControllerBase
 {
     private readonly PrintSigningSessions _sessions;
@@ -40,6 +41,7 @@ public sealed class PrintSigningController : ControllerBase
     }
 
     [HttpPost("preview/{kind}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DigitalSigningPreview)]
     public async Task<IActionResult> Preview(int deviceId, string kind)
     {
         if (_user.UserId is not int userId) return Forbid();
@@ -56,6 +58,7 @@ public sealed class PrintSigningController : ControllerBase
     }
 
     [HttpPost("preview/files/{fileId:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DigitalSigningPreview)]
     public async Task<IActionResult> PreviewFile(int deviceId, int fileId, CancellationToken token)
     {
         if (_user.UserId is not int userId) return Forbid();
@@ -94,6 +97,7 @@ public sealed class PrintSigningController : ControllerBase
     }
 
     [HttpPost("{id:guid}/sign")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DigitalSigningUse)]
     public async Task<IActionResult> Start(int deviceId, Guid id, SigningRegion region, CancellationToken token)
     {
         if (_user.UserId is not int userId) return Forbid();
@@ -137,6 +141,7 @@ public sealed class PrintSigningController : ControllerBase
     }
 
     [HttpPost("{id:guid}/status")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DigitalSigningUse)]
     public async Task<IActionResult> Status(int deviceId, Guid id, CancellationToken token)
     {
         if (_user.UserId is not int userId) return Forbid();

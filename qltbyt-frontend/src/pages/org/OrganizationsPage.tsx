@@ -1,4 +1,5 @@
 import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, message } from 'antd';
+import { hasPermission } from '@/utils/permissions';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -23,7 +24,8 @@ type FormValues = {
 
 export function OrganizationsPage() {
   const queryClient = useQueryClient();
-  const isAdmin = useAuthStore((state) => state.user?.role === 'Admin');
+  const user = useAuthStore((state) => state.user);
+  const canWrite = (action: string) => hasPermission(user, `organizations.${action}`, user?.role === 'Admin');
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<OrganizationItem | null>(null);
   const [form] = Form.useForm<FormValues>();
@@ -100,9 +102,10 @@ export function OrganizationsPage() {
         subtitle="Quản lý đơn vị sử dụng thiết bị"
         extra={
           <Space wrap>
-            {isAdmin && <CatalogExcelImport endpoint="/api/organizations/import" label="khoa/phòng"
+            {canWrite('import') && <CatalogExcelImport endpoint="/api/organizations/import" label="khoa/phòng"
               onImported={() => queryClient.invalidateQueries({ queryKey: ['organizations'] })} />}
             <Button
+              disabled={!canWrite('create')}
               type="primary"
               icon={<PlusOutlined />}
               onClick={() => {
@@ -132,9 +135,9 @@ export function OrganizationsPage() {
               width: 160,
               render: (_, r) => (
                 <Space>
-                  <Button size="small" onClick={() => openEdit(r)}>Sửa</Button>
-                  <Popconfirm title="Xóa đơn vị này?" onConfirm={() => deleteMutation.mutate(r.id)}>
-                    <Button size="small" danger loading={deleteMutation.isPending}>Xóa</Button>
+                  <Button disabled={!canWrite('update')} size="small" onClick={() => openEdit(r)}>Sửa</Button>
+                  <Popconfirm disabled={!canWrite('delete')} title="Xóa đơn vị này?" onConfirm={() => deleteMutation.mutate(r.id)}>
+                    <Button disabled={!canWrite('delete')} size="small" danger loading={deleteMutation.isPending}>Xóa</Button>
                   </Popconfirm>
                 </Space>
               ),

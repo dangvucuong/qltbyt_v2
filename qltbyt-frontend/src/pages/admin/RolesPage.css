@@ -1,0 +1,100 @@
+.role-workspace {
+  display: grid;
+  grid-template-columns: minmax(210px, 255px) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.role-sidebar-list {
+  display: grid;
+  gap: 7px;
+  margin-top: 14px;
+}
+
+.role-sidebar-list a {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #193b60;
+  overflow-wrap: anywhere;
+}
+
+.role-sidebar-list a:hover,
+.role-sidebar-list a.role-selected {
+  border-color: #c5dfef;
+  background: #eef7fc;
+}
+
+.role-sidebar-list span {
+  color: #52677b;
+  font-size: 12px;
+}
+
+.role-detail-title {
+  margin: 0 0 12px;
+  color: #193b60;
+}
+
+.role-detail-toolbar {
+  margin-bottom: 18px;
+}
+
+@media (max-width: 760px) {
+  .role-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.role-permission-groups.ant-checkbox-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+}
+
+.role-permission-section {
+  min-width: 0;
+  padding: 16px 18px 18px;
+  border: 1px solid #dce5ef;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.role-permission-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 12px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.role-permission-title {
+  margin: 0;
+  color: #193b60;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.role-permission-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+}
+
+.role-permission-options .ant-checkbox-wrapper {
+  align-items: baseline;
+  margin-inline-start: 0;
+  min-height: 30px;
+  padding-block: 4px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.role-permission-options .ant-checkbox + span {
+  padding-inline-start: 9px;
+}

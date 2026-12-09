@@ -6,8 +6,11 @@ import type { ApiResponse } from '@/types/api';
 import type { NotificationItem } from '@/types/events';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 
 export function NotificationsPage() {
+  const canMarkRead = useAuthStore((state) => hasPermission(state.user, 'notifications.mark_read', true));
   const queryClient = useQueryClient();
   const q = useQuery({
     queryKey: ['notifications'],
@@ -45,7 +48,7 @@ export function NotificationsPage() {
         title="Thông báo"
         subtitle="Danh sách cảnh báo và tin nội bộ"
         extra={
-          unreadCount > 0 ? (
+          canMarkRead && unreadCount > 0 ? (
             <Button
               type="primary"
               loading={markAllRead.isPending}
@@ -68,7 +71,7 @@ export function NotificationsPage() {
                 paddingInline: 12,
               }}
               actions={
-                !item.isRead
+                canMarkRead && !item.isRead
                   ? [
                       <Button type="link" size="small" onClick={() => markRead.mutate(item.id)}>
                         Đánh dấu đã đọc

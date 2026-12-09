@@ -1,4 +1,5 @@
 import { Button, Empty } from 'antd';
+import { hasPermission } from '@/utils/permissions';
 import { RollbackOutlined } from '@ant-design/icons';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -22,8 +23,9 @@ export function DevicePrintPage() {
   const [error, setError] = useState<string | null>(null);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [fileName, setFileName] = useState<string | null>(null);
-  const role = useAuthStore((state) => state.user?.role);
-  const canMaintain = role === 'Admin' || role === 'Technician';
+  const user = useAuthStore((state) => state.user);
+  const canMaintain = hasPermission(user, 'digital_signing.preview', user?.role === 'Admin' || user?.role === 'Technician');
+  const canSign = hasPermission(user, 'digital_signing.use', canMaintain);
 
   useEffect(() => {
     if ((!kind && !(fileId && canMaintain && /^\d+$/.test(fileId))) || !Number.isFinite(deviceId) || deviceId <= 0) {
@@ -98,7 +100,7 @@ export function DevicePrintPage() {
         )}
         {!error && !pdfUrl && <LoadingCenter />}
         {!error && pdfUrl && (
-          sessionId ? (
+          sessionId && canSign ? (
             <Suspense fallback={<LoadingCenter />}>
               <PrintSigningPanel key={sessionId} deviceId={deviceId} sessionId={sessionId} pdfUrl={pdfUrl} />
             </Suspense>

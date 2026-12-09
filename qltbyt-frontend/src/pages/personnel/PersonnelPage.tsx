@@ -1,3 +1,5 @@
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, message } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -12,6 +14,8 @@ import { userMessage } from '@/utils/userMessage';
 import { toOrgSelectOptions } from '@/utils/organizationOptions';
 
 export function PersonnelPage() {
+  const user = useAuthStore((state) => state.user);
+  const can = (action: string) => hasPermission(user, `personnel.${action}`, true);
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<PersonnelItem | null>(null);
@@ -73,6 +77,7 @@ export function PersonnelPage() {
         subtitle="Quản lý nhân sự theo đơn vị"
         extra={
           <Button
+            disabled={!can('create')}
             type="primary"
             icon={<PlusOutlined />}
             onClick={() => {
@@ -101,6 +106,7 @@ export function PersonnelPage() {
               render: (_, r) => (
                 <Space>
                   <Button
+                    disabled={!can('update')}
                     size="small"
                     onClick={() => {
                       setEditing(r);
@@ -110,8 +116,8 @@ export function PersonnelPage() {
                   >
                     Sửa
                   </Button>
-                  <Popconfirm title="Xóa?" onConfirm={() => deleteMutation.mutate(r.id)}>
-                    <Button size="small" danger>Xóa</Button>
+                  <Popconfirm disabled={!can('delete')} title="Xóa?" onConfirm={() => deleteMutation.mutate(r.id)}>
+                    <Button disabled={!can('delete')} size="small" danger>Xóa</Button>
                   </Popconfirm>
                 </Space>
               ),

@@ -22,13 +22,7 @@ import {
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuthStore } from '@/store/authStore';
 import { NotificationBell } from '@/components/NotificationBell';
-import {
-  canAccessAdmin,
-  canAccessBidding,
-  canAccessOperations,
-  canAccessReports,
-  canAccessWarehouse,
-} from '@/utils/permissions';
+import { canAccessPage } from '@/utils/permissions';
 
 const { Header, Sider, Content } = Layout;
 
@@ -37,11 +31,6 @@ export function MainLayout() {
   const navigate = useNavigate();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
-  const showReports = canAccessReports(user);
-  const showBidding = canAccessBidding(user);
-  const showWarehouse = canAccessWarehouse(user);
-  const showOperations = canAccessOperations(user);
-  const showAdmin = canAccessAdmin(user);
 
   const selected = location.pathname.startsWith('/legal-documents')
     ? '/legal-documents'
@@ -99,107 +88,24 @@ export function MainLayout() {
           selectedKeys={[selected]}
           style={{ background: 'transparent', borderInlineEnd: 'none' }}
           items={[
-            {
-              key: '/dashboard',
-              icon: <DashboardOutlined />,
-              label: <Link to="/dashboard">Tổng quan</Link>,
-            },
-            {
-              key: '/events',
-              icon: <AlertOutlined />,
-              label: <Link to="/events">Sự cố / yêu cầu</Link>,
-            },
-            {
-              key: '/devices',
-              icon: <MedicineBoxOutlined />,
-              label: <Link to="/devices">Thiết bị</Link>,
-            },
-            {
-              key: '/scan-qr',
-              icon: <QrcodeOutlined />,
-              label: <Link to="/scan-qr">Quét QR</Link>,
-            },
-            {
-              key: '/asset-inventory',
-              icon: <AuditOutlined />,
-              label: <Link to="/asset-inventory">Kiểm kê tài sản</Link>,
-            },
-            {
-              key: '/usage-logs',
-              icon: <BookOutlined />,
-              label: <Link to="/usage-logs">Nhật ký sử dụng</Link>,
-            },
-            ...(showReports
-              ? [
-                  {
-                    key: '/reports',
-                    icon: <FileTextOutlined />,
-                    label: <Link to="/reports">Báo cáo / số liệu</Link>,
-                  },
-                ]
-              : []),
-            ...(showBidding
-              ? [
-                  {
-                    key: '/bidding',
-                    icon: <ProfileOutlined />,
-                    label: <Link to="/bidding">Gói thầu</Link>,
-                  },
-                ]
-              : []),
-            ...(showOperations
-              ? [
-                  {
-                    key: '/legal-documents',
-                    icon: <SolutionOutlined />,
-                    label: <Link to="/legal-documents">Hồ sơ pháp lý</Link>,
-                  },
-                  {
-                    key: '/sign-document',
-                    icon: <FileProtectOutlined />,
-                    label: <Link to="/sign-document">Ký số PDF</Link>,
-                  },
-                  {
-                    key: '/personnel',
-                    icon: <TeamOutlined />,
-                    label: <Link to="/personnel">Nhân sự</Link>,
-                  },
-                ]
-              : []),
-            ...(showWarehouse
-              ? [
-                  {
-                    key: '/warehouse',
-                    icon: <ShopOutlined />,
-                    label: <Link to="/warehouse">Kho TVT</Link>,
-                  },
-                ]
-              : []),
-            ...(showAdmin
-              ? [
-                  {
-                    key: '/organizations',
-                    icon: <BankOutlined />,
-                    label: <Link to="/organizations">Đơn vị</Link>,
-                  },
-                  {
-                    key: '/admin/master',
-                    icon: <SettingOutlined />,
-                    label: <Link to="/admin/master">Danh mục</Link>,
-                  },
-                  {
-                    key: '/admin/system-logs',
-                    icon: <HistoryOutlined />,
-                    label: <Link to="/admin/system-logs">Nhật ký hệ thống</Link>,
-                  },
-                  {
-                    key: '/users',
-                    icon: <UserSwitchOutlined />,
-                    label: <Link to="/users">Tài khoản</Link>,
-                  },
-                ]
-              : []),
-          ]}
+            { key: '/dashboard', icon: <DashboardOutlined />, label: <Link to="/dashboard">Tổng quan</Link> },
+            { key: '/events', icon: <AlertOutlined />, label: <Link to="/events">Sự cố / yêu cầu</Link> },
+            { key: '/devices', icon: <MedicineBoxOutlined />, label: <Link to="/devices">Thiết bị</Link> },
+            { key: '/scan-qr', icon: <QrcodeOutlined />, label: <Link to="/scan-qr">Quét QR</Link> },
+            { key: '/asset-inventory', icon: <AuditOutlined />, label: <Link to="/asset-inventory">Kiểm kê tài sản</Link> },
+            { key: '/usage-logs', icon: <BookOutlined />, label: <Link to="/usage-logs">Nhật ký sử dụng</Link> },
+            { key: '/reports', icon: <FileTextOutlined />, label: <Link to="/reports">Báo cáo / số liệu</Link> },
+            { key: '/bidding', icon: <ProfileOutlined />, label: <Link to="/bidding">Gói thầu</Link> },
+            { key: '/legal-documents', icon: <SolutionOutlined />, label: <Link to="/legal-documents">Hồ sơ pháp lý</Link> },
+            { key: '/sign-document', icon: <FileProtectOutlined />, label: <Link to="/sign-document">Ký số PDF</Link> },
+            { key: '/personnel', icon: <TeamOutlined />, label: <Link to="/personnel">Nhân sự</Link> },
+            { key: '/warehouse', icon: <ShopOutlined />, label: <Link to="/warehouse">Kho TVT</Link> },
+            { key: '/organizations', icon: <BankOutlined />, label: <Link to="/organizations">Đơn vị</Link> },
+            { key: '/admin/master', icon: <SettingOutlined />, label: <Link to="/admin/master">Danh mục</Link> },
+            { key: '/admin/system-logs', icon: <HistoryOutlined />, label: <Link to="/admin/system-logs">Nhật ký hệ thống</Link> },
+            { key: '/users', icon: <UserSwitchOutlined />, label: <Link to="/users">Tài khoản</Link> },
+            { key: '/admin/roles', icon: <UserSwitchOutlined />, label: <Link to="/admin/roles">Vai trò và quyền</Link> },
+          ].filter((item) => canAccessPage(user, item.key))}
         />
       </Sider>
       <Layout className="app-main-column">
@@ -216,7 +122,7 @@ export function MainLayout() {
               Bệnh viện / Cơ sở y tế
             </Typography.Text>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <NotificationBell />
+              {canAccessPage(user, '/notifications') && <NotificationBell />}
               <Link to="/profile">
                 <Button type="text" icon={<UserOutlined />}>Tài khoản</Button>
               </Link>

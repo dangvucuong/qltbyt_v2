@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Master;
 using QLTBYT.API.Services;
@@ -8,7 +9,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/master")]
-[Authorize(Policy = "AllUsers")]
+[Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataRead)]
 public class MasterDataController : ControllerBase
 {
     private readonly IMasterDataService _masterDataService;

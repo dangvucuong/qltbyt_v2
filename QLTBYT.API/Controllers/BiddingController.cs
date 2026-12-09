@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Bidding;
 using QLTBYT.API.Models.DTOs.Device;
@@ -9,7 +10,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/bidding")]
-[Authorize]
+[ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
 public class BiddingController : ControllerBase
 {
     private readonly IBiddingService _biddingService;
@@ -20,7 +21,7 @@ public class BiddingController : ControllerBase
     }
 
     [HttpGet]
-    [Authorize(Policy = "BiddingAccess")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.BiddingRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<BiddingPackageDto>>>> GetAll()
     {
         var list = await _biddingService.GetAllAsync();
@@ -28,7 +29,7 @@ public class BiddingController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
-    [Authorize(Policy = "BiddingAccess")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.BiddingRead)]
     public async Task<ActionResult<ApiResponse<BiddingPackageDto>>> GetById(int id)
     {
         var item = await _biddingService.GetByIdAsync(id);
@@ -38,7 +39,7 @@ public class BiddingController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.BiddingManage)]
     public async Task<ActionResult<ApiResponse<BiddingPackageDto>>> Create([FromBody] CreateBiddingPackageRequest request)
     {
         try
@@ -53,7 +54,7 @@ public class BiddingController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.BiddingManage)]
     public async Task<ActionResult<ApiResponse<BiddingPackageDto>>> Update(int id, [FromBody] UpdateBiddingPackageRequest request)
     {
         var item = await _biddingService.UpdateAsync(id, request);
@@ -63,7 +64,7 @@ public class BiddingController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.BiddingManage)]
     public async Task<ActionResult<ApiResponse<object>>> Delete(int id)
     {
         var ok = await _biddingService.DeleteAsync(id);
@@ -73,7 +74,7 @@ public class BiddingController : ControllerBase
     }
 
     [HttpGet("{id:int}/devices")]
-    [Authorize(Policy = "BiddingAccess")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.BiddingRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<DeviceListDto>>>> GetDevices(int id)
     {
         var list = await _biddingService.GetDevicesAsync(id);

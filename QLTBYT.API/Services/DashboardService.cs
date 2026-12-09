@@ -21,7 +21,10 @@ public class DashboardService : IDashboardService
 
     public async Task<DashboardSummaryDto> GetSummaryAsync(int expiringWithinDays = 30)
     {
-        var key = $"dashboard:{_currentUser.UserId}:{expiringWithinDays}";
+        var scope = _currentUser.MustFilterByOrganization
+            ? string.Join(",", _currentUser.OrganizationIds.Distinct().OrderBy(id => id))
+            : "all";
+        var key = $"dashboard:{_currentUser.UserId}:{expiringWithinDays}:{scope}";
         if (_cache.TryGetValue(key, out DashboardSummaryDto? cached) && cached is not null)
             return cached;
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Data;
 using QLTBYT.API.Helpers;
 using QLTBYT.API.Models.DTOs.Auth;
@@ -9,11 +10,13 @@ public class AuthService : IAuthService
 {
     private readonly AppDbContext _context;
     private readonly JwtHelper _jwtHelper;
+    private readonly DeviceAuthorization _authorization;
 
-    public AuthService(AppDbContext context, JwtHelper jwtHelper)
+    public AuthService(AppDbContext context, JwtHelper jwtHelper, DeviceAuthorization authorization)
     {
         _context = context;
         _jwtHelper = jwtHelper;
+        _authorization = authorization;
     }
 
     public async Task<LoginResponse?> LoginAsync(LoginRequest request)
@@ -27,6 +30,7 @@ public class AuthService : IAuthService
         }
 
         var user = await _context.UserAccounts
+            .Include(u => u.AssignedRole)
             .FirstOrDefaultAsync(u => u.Username == username);
 
         if (user is null || string.IsNullOrEmpty(user.Password))
@@ -57,7 +61,7 @@ public class AuthService : IAuthService
         return new LoginResponse
         {
             Token = _jwtHelper.GenerateToken(user),
-            User = RoleMapper.ToUserInfo(user)
+            User = await BuildUserInfoAsync(user)
         };
     }
 
@@ -137,8 +141,33 @@ public class AuthService : IAuthService
 
     public async Task<UserInfoDto?> GetUserInfoAsync(int userId)
     {
-        var user = await _context.UserAccounts.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId);
-        return user is null ? null : RoleMapper.ToUserInfo(user);
+        var user = await _context.UserAccounts.AsNoTracking().Include(u => u.AssignedRole)
+            .FirstOrDefaultAsync(u => u.Id == userId);
+        return user is null ? null : await BuildUserInfoAsync(user);
+    }
+
+    private async Task<UserInfoDto> BuildUserInfoAsync(Models.Domain.UserAccount user)
+    {
+        var info = RoleMapper.ToUserInfo(user);
+        info.PermissionModeEnabled = _authorization.Enabled;
+        if (user.AssignedRole is not { } role) return info;
+
+        info.AssignedRole = new AssignedRoleDto(role.Id, role.Code, role.Name, role.IsActive);
+        if (!role.IsActive) return info;
+        if (role.IsSystem && role.Code == RoleAdministrationGuard.SystemAdminCode)
+        {
+            info.Permissions = PermissionCodes.All;
+            return info;
+        }
+
+        var codes = await (from link in _context.RolePermissions
+                           join permission in _context.Permissions on link.PermissionId equals permission.Id
+                           where link.RoleId == role.Id
+                           select permission.Code).ToListAsync();
+        info.Permissions = codes.Where(code => !PermissionCodes.IsSystemAdminOnly(code)
+                && PermissionCodes.All.Contains(code, StringComparer.Ordinal))
+            .OrderBy(code => code, StringComparer.Ordinal).ToArray();
+        return info;
     }
 
     private async Task<QLTBYT.API.Models.Domain.UserAccount?> FindUserForForgotAsync(ForgotPasswordRequest request)

@@ -6,12 +6,15 @@ export interface UserAccountItem {
   email?: string;
   accountType?: number;
   role?: string;
+  roleId?: number | null;
+  roleName?: string | null;
   organizationIds?: string;
   signingUserId?: string | null;
   signingSerialNumber?: string | null;
 }
 
 export interface CreateUserPayload {
+  roleId?: number;
   username: string;
   password: string;
   fullName?: string;
@@ -24,6 +27,7 @@ export interface CreateUserPayload {
 }
 
 export interface UpdateUserPayload {
+  roleId?: number;
   fullName?: string;
   phone?: string;
   email?: string;

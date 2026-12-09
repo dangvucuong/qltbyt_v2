@@ -1,6 +1,5 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { ProtectedRoute } from '@/components/ProtectedRoute';
-import { RoleRoute } from '@/components/RoleRoute';
 import { MainLayout } from '@/layouts/MainLayout';
 import { LoginPage } from '@/pages/LoginPage';
 import { DashboardPage } from '@/pages/DashboardPage';
@@ -27,6 +26,16 @@ import { ProfilePage } from '@/pages/profile/ProfilePage';
 import { NotificationsPage } from '@/pages/notifications/NotificationsPage';
 import { QrScanPage } from '@/pages/scan/QrScanPage';
 
+import { useAuthStore } from '@/store/authStore';
+import { canAccessPage } from '@/utils/permissions';
+import { RoleEditorPage, RolesPage } from '@/pages/admin/RolesPage';
+
+function PermissionRoute() {
+  const user = useAuthStore((state) => state.user);
+  const path = useLocation().pathname.replace(/\/+$/, '') || '/';
+  return canAccessPage(user, path) ? <Outlet /> : <Navigate to="/profile" replace />;
+}
+
 export function App() {
   return (
     <BrowserRouter>
@@ -36,48 +45,38 @@ export function App() {
         <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route element={<ProtectedRoute />}>
           <Route element={<MainLayout />}>
-            <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/devices" element={<DeviceListPage />} />
-            <Route path="/devices/new" element={<DeviceFormPage />} />
-            <Route path="/devices/:id/print/:kind" element={<DevicePrintPage />} />
-            <Route path="/devices/:id/files/:fileId/sign" element={<DevicePrintPage />} />
-            <Route path="/devices/:id" element={<DeviceDetailPage />} />
-            <Route path="/devices/:id/edit" element={<DeviceFormPage />} />
-            <Route path="/events" element={<EventListPage />} />
-            <Route path="/usage-logs" element={<UsageLogsPage />} />
-            <Route path="/profile" element={<ProfilePage />} />
-            <Route path="/notifications" element={<NotificationsPage />} />
-            <Route path="/scan-qr" element={<QrScanPage />} />
-            {/* baocaoTS — mọi role (kể cả User / LoaiTK 3) */}
-            <Route path="/asset-inventory" element={<KiemkeAssetPage />} />
+            <Route element={<PermissionRoute />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/devices" element={<DeviceListPage />} />
+              <Route path="/devices/new" element={<DeviceFormPage />} />
+              <Route path="/devices/:id/print/:kind" element={<DevicePrintPage />} />
+              <Route path="/devices/:id/files/:fileId/sign" element={<DevicePrintPage />} />
+              <Route path="/devices/:id" element={<DeviceDetailPage />} />
+              <Route path="/devices/:id/edit" element={<DeviceFormPage />} />
+              <Route path="/events" element={<EventListPage />} />
+              <Route path="/usage-logs" element={<UsageLogsPage />} />
+              <Route path="/profile" element={<ProfilePage />} />
+              <Route path="/notifications" element={<NotificationsPage />} />
+              <Route path="/scan-qr" element={<QrScanPage />} />
+              <Route path="/asset-inventory" element={<KiemkeAssetPage />} />
 
-            {/* baocao — LoaiTK 0,1,2 */}
-            <Route element={<RoleRoute access="reports" />}>
-              <Route path="/reports" element={<ReportsPage />} />
-            </Route>
+                <Route path="/reports" element={<ReportsPage />} />
 
-            {/* goithau — LoaiTK 0,1 */}
-            <Route element={<RoleRoute access="bidding" />}>
-              <Route path="/bidding" element={<BiddingPage />} />
-            </Route>
+                <Route path="/bidding" element={<BiddingPage />} />
 
-            {/* Kho — LoaiTK 0 hoặc 3 */}
-            <Route element={<RoleRoute access="warehouse" />}>
-              <Route path="/warehouse" element={<WarehousePage />} />
-            </Route>
+                <Route path="/warehouse" element={<WarehousePage />} />
 
-            {/* Nhân sự / hồ sơ / ký số — Ban lãnh đạo + Tổ kho */}
-            <Route element={<RoleRoute access="operations" />}>
-              <Route path="/personnel" element={<PersonnelPage />} />
-              <Route path="/legal-documents" element={<LegalDocumentsPage />} />
-              <Route path="/sign-document" element={<SignDocumentPage />} />
-            </Route>
+                <Route path="/personnel" element={<PersonnelPage />} />
+                <Route path="/legal-documents" element={<LegalDocumentsPage />} />
+                <Route path="/sign-document" element={<SignDocumentPage />} />
 
-            <Route element={<RoleRoute access="admin" />}>
-              <Route path="/users" element={<UsersPage />} />
-              <Route path="/organizations" element={<OrganizationsPage />} />
-              <Route path="/admin/master" element={<MasterDataPage />} />
-              <Route path="/admin/system-logs" element={<SystemLogsPage />} />
+                <Route path="/users" element={<UsersPage />} />
+                <Route path="/organizations" element={<OrganizationsPage />} />
+                <Route path="/admin/master" element={<MasterDataPage />} />
+                <Route path="/admin/system-logs" element={<SystemLogsPage />} />
+                <Route path="/admin/roles" element={<RolesPage />} />
+                <Route path="/admin/roles/new" element={<RoleEditorPage key="new" />} />
+                <Route path="/admin/roles/:id" element={<RoleEditorPage key="edit" />} />
             </Route>
             <Route path="/" element={<Navigate to="/dashboard" replace />} />
           </Route>

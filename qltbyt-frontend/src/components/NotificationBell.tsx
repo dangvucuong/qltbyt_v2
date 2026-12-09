@@ -1,4 +1,6 @@
 import { Badge, Button, Dropdown, Tag, Tooltip, Typography, message } from 'antd';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 import { BellOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
@@ -12,6 +14,7 @@ function formatTime(value?: string) {
 }
 
 export function NotificationBell() {
+  const canMarkRead = useAuthStore((state) => hasPermission(state.user, 'notifications.mark_read', true));
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const q = useQuery({
@@ -71,7 +74,7 @@ export function NotificationBell() {
 
   const viewAll = async () => {
     try {
-      if (unreadItems.length > 0) {
+      if (canMarkRead && unreadItems.length > 0) {
         await markAllRead.mutateAsync();
       }
       navigate('/notifications');
@@ -85,7 +88,7 @@ export function NotificationBell() {
       key={item.id}
       type="button"
       onClick={() => {
-        if (!item.isRead) markRead.mutate(item.id);
+        if (canMarkRead && !item.isRead) markRead.mutate(item.id);
       }}
       style={{
         display: 'block',

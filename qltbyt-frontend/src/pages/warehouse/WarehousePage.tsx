@@ -24,6 +24,8 @@ import axiosClient from '@/api/axiosClient';
 import type { ApiResponse } from '@/types/api';
 import { PageHeader } from '@/components/PageHeader';
 import { CatalogExcelImport } from '@/components/CatalogExcelImport';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { userMessage } from '@/utils/userMessage';
 
@@ -56,6 +58,8 @@ function expiryLabel(value?: string) {
 }
 
 export function WarehousePage() {
+  const user = useAuthStore((state) => state.user);
+  const can = (action: string) => hasPermission(user, `warehouse.${action}`, true);
   const queryClient = useQueryClient();
   const [commodityOpen, setCommodityOpen] = useState(false);
   const [batchOpen, setBatchOpen] = useState(false);
@@ -101,6 +105,7 @@ export function WarehousePage() {
   });
 
   const reportQuery = useQuery({
+    enabled: can('report_read'),
     queryKey: ['warehouse-report'],
     queryFn: async () => {
       const res = await axiosClient.get<ApiResponse<WarehouseReport>>('/api/warehouse/report');
@@ -180,7 +185,7 @@ export function WarehousePage() {
   return (
     <div>
       <PageHeader title="Kho TVT / thuốc" subtitle="Nhập xuất lô hàng và tồn kho"
-        extra={<CatalogExcelImport endpoint="/api/warehouse/commodities/import" label="vật tư" onImported={invalidate} />} />
+        extra={can('import_catalog') && <CatalogExcelImport endpoint="/api/warehouse/commodities/import" label="vật tư" onImported={invalidate} />} />
       {failedQueries.length > 0 && <Alert className="workflow-notice" showIcon type="error"
         message={userMessage(failedQueries[0].error, 'Không tải được một phần dữ liệu kho.')}
         action={<Button size="small" onClick={() => failedQueries.forEach(query => void query.refetch())}>Thử lại</Button>} />}
@@ -215,7 +220,7 @@ export function WarehousePage() {
               label: 'Hàng hóa',
               children: (
                 <>
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => setCommodityOpen(true)}>
+                  <Button disabled={!can('manage')} type="primary" icon={<PlusOutlined />} onClick={() => setCommodityOpen(true)}>
                     Thêm hàng hóa
                   </Button>
                   <Table
@@ -238,7 +243,7 @@ export function WarehousePage() {
               label: 'Nhập kho',
               children: (
                 <>
-                  <Button type="primary" icon={<PlusOutlined />} onClick={() => setImportOpen(true)}>
+                  <Button disabled={!can('import_stock')} type="primary" icon={<PlusOutlined />} onClick={() => setImportOpen(true)}>
                     Nhập kho
                   </Button>
                   <Table
@@ -266,7 +271,7 @@ export function WarehousePage() {
               label: 'Xuất kho',
               children: (
                 <>
-                  <Button type="primary" icon={<PlusOutlined />} disabled={availableImports.length === 0}
+                  <Button type="primary" icon={<PlusOutlined />} disabled={!can('export_stock') || availableImports.length === 0}
                     onClick={() => setExportOpen(true)}>
                     Xuất kho
                   </Button>
@@ -373,7 +378,7 @@ export function WarehousePage() {
         </Form>
       </Modal>
 
-      <Button style={{ marginTop: 12 }} onClick={() => setBatchOpen(true)}>Thêm lô hàng</Button>
+      <Button disabled={!can('manage')} style={{ marginTop: 12 }} onClick={() => setBatchOpen(true)}>Thêm lô hàng</Button>
     </div>
   );
 }

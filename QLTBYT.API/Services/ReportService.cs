@@ -1,6 +1,7 @@
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Data;
 using QLTBYT.API.Helpers;
 using QLTBYT.API.Models.Common;
@@ -40,12 +41,17 @@ public partial class ReportService : IReportService
     private readonly AppDbContext _context;
     private readonly ICurrentUserService _currentUser;
     private readonly IConfiguration _configuration;
+    private readonly DeviceAuthorization _authorization;
+    private readonly IPermissionService _permissions;
 
-    public ReportService(AppDbContext context, ICurrentUserService currentUser, IConfiguration configuration)
+    public ReportService(AppDbContext context, ICurrentUserService currentUser, IConfiguration configuration,
+        DeviceAuthorization authorization, IPermissionService permissions)
     {
         _context = context;
         _currentUser = currentUser;
         _configuration = configuration;
+        _authorization = authorization;
+        _permissions = permissions;
     }
 
     public async Task<DeviceReportSummaryDto> GetDeviceReportSummaryAsync(int expiringWithinDays = 30)

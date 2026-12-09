@@ -1,3 +1,5 @@
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 import { Button, Card, Input, Modal, Popconfirm, Space, Table, Tabs, message } from 'antd';
 import { PlusOutlined, SearchOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -109,6 +111,8 @@ function MasterTable({
   loading?: boolean;
 }) {
   const [name, setName] = useState('');
+  const user = useAuthStore((state) => state.user);
+  const can = (action: string) => hasPermission(user, `master_data.${action}`, true);
   const [filter, setFilter] = useState('');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(15);
@@ -175,6 +179,7 @@ function MasterTable({
           style={{ width: 240 }}
         />
         <Button
+          disabled={!can('create')}
           type="primary"
           icon={<PlusOutlined />}
           loading={loading}
@@ -224,11 +229,11 @@ function MasterTable({
             width: 160,
             render: (_, r) => (
               <Space>
-                <Button size="small" onClick={() => openEdit(r)}>
+                <Button disabled={!can('update')} size="small" onClick={() => openEdit(r)}>
                   Sửa
                 </Button>
                 <Popconfirm title="Xóa mục này?" onConfirm={() => onDelete(r.id)}>
-                  <Button size="small" danger>
+                  <Button disabled={!can('delete')} size="small" danger>
                     Xóa
                   </Button>
                 </Popconfirm>

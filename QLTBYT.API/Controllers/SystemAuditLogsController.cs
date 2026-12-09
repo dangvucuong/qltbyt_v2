@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Audit;
 using QLTBYT.API.Services;
@@ -8,7 +9,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/system-logs")]
-[Authorize(Policy = "AdminOnly")]
+[Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.AuditLogsRead)]
 public class SystemAuditLogsController : ControllerBase
 {
     private readonly ISystemAuditService _auditService;

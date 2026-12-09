@@ -1,4 +1,6 @@
 import { Button, Card, Col, DatePicker, Form, Input, Row, Select, Space, Statistic, Table, Tabs, message } from 'antd';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 import {
   DownloadOutlined,
   FileExcelOutlined,
@@ -184,6 +186,7 @@ function ReportGridTab() {
 }
 
 function WarehouseExportTab() {
+  const canExport = useAuthStore((state) => hasPermission(state.user, 'warehouse.report_export', true));
   const [form] = Form.useForm();
 
   const onExport = async () => {
@@ -214,7 +217,7 @@ function WarehouseExportTab() {
           <DatePicker.RangePicker format="DD/MM/YYYY" />
         </Form.Item>
         <Form.Item>
-          <Button type="primary" icon={<FileExcelOutlined />} onClick={onExport}>
+          <Button disabled={!canExport} type="primary" icon={<FileExcelOutlined />} onClick={onExport}>
             Xuất Excel
           </Button>
         </Form.Item>
@@ -224,6 +227,9 @@ function WarehouseExportTab() {
 }
 
 export function ReportsPage() {
+  const user = useAuthStore((state) => state.user);
+  const canExportDevices = hasPermission(user, 'devices.export', true);
+  const canExportReports = hasPermission(user, 'reports.export', true);
   const summaryQuery = useQuery({
     queryKey: ['report-summary'],
     queryFn: async () => {
@@ -276,12 +282,14 @@ export function ReportsPage() {
       </Row>
       <Card className="app-card" title="Xuất Excel" style={{ marginTop: 16 }}>
         <Button
+          disabled={!canExportDevices}
           icon={<FileExcelOutlined />}
           onClick={() => handleExport('/api/reports/devices/export', 'Danh-sach-thiet-bi.xlsx')}
         >
           Danh sách thiết bị
         </Button>
         <Button
+          disabled={!canExportReports}
           style={{ marginLeft: 8 }}
           icon={<DownloadOutlined />}
           onClick={() =>
@@ -291,6 +299,7 @@ export function ReportsPage() {
           Báo cáo tài sản thiết bị
         </Button>
         <Button
+          disabled={!canExportDevices}
           style={{ marginLeft: 8 }}
           icon={<DownloadOutlined />}
           onClick={() =>
@@ -303,6 +312,7 @@ export function ReportsPage() {
           Thiết bị sắp hết hạn kiểm định (90 ngày)
         </Button>
         <Button
+          disabled={!canExportReports}
           style={{ marginLeft: 8 }}
           icon={<DownloadOutlined />}
           onClick={() => handleExport('/api/reports/events/export', 'Su-co-yeu-cau.xlsx')}

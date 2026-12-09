@@ -47,8 +47,11 @@ import { ResolveEventModal } from '@/components/ResolveEventModal';
 import { TransferDeviceModal } from '@/components/TransferDeviceModal';
 import { DeviceCameraCapture } from '@/components/DeviceCameraCapture';
 import { DeviceUsageLogsPanel } from '@/components/DeviceUsageLogsPanel';
+import { CatalogExcelImport } from '@/components/CatalogExcelImport';
 import { DeviceLifecyclePanel } from '@/components/DeviceLifecyclePanel';
 import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
+import { ProtectedFileLink } from '@/components/ProtectedFileLink';
 import { apiUrl } from '@/utils/apiBase';
 import { deviceListUrl } from '@/utils/deviceNavigation';
 import { isAxiosError } from 'axios';
@@ -128,8 +131,9 @@ export function DeviceDetailPage() {
   const backToList = deviceListUrl(location.state);
   const deviceId = Number(id);
   const queryClient = useQueryClient();
-  const role = useAuthStore((s) => s.user?.role);
-  const canMaintain = role === 'Admin' || role === 'Technician';
+  const user = useAuthStore((s) => s.user);
+  const staff = user?.role === 'Admin' || user?.role === 'Technician';
+  const can = (code: string, legacy = staff) => hasPermission(user, code, legacy);
   const [qrForm] = Form.useForm();
   const [supplyForm] = Form.useForm();
   const [childForm] = Form.useForm();
@@ -322,6 +326,21 @@ export function DeviceDetailPage() {
     },
   });
 
+  const downloadSupplyTemplate = useMutation({
+    mutationFn: async () => {
+      const response = await axiosClient.get<Blob>('/api/devices/supplies/import-template', {
+        responseType: 'blob',
+      });
+      const url = URL.createObjectURL(response.data);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Mau_vat_tu_di_kem.xlsx';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    },
+    onError: () => message.error('Không tải được mẫu Excel vật tư.'),
+  });
+
   const deleteSupplyMutation = useMutation({
     mutationFn: async (supplyId: number) => {
       await axiosClient.delete(`/api/devices/${deviceId}/supplies/${supplyId}`);
@@ -425,15 +444,15 @@ export function DeviceDetailPage() {
         extra={
           <Space wrap>
             <Button icon={<RollbackOutlined />} onClick={() => navigate(backToList)}>Quay lại danh sách</Button>
-            <Button icon={<EditOutlined />} onClick={() => navigate(`/devices/${deviceId}/edit`, { state: { deviceListUrl: backToList } })}>
+            {can('devices.update', true) && <Button icon={<EditOutlined />} onClick={() => navigate(`/devices/${deviceId}/edit`, { state: { deviceListUrl: backToList } })}>
               Sửa thiết bị
-            </Button>
-            {canMaintain && <Dropdown trigger={['click']}
+            </Button>}
+            {(can('devices.transfer') || can('devices.print')) && <Dropdown trigger={['click']}
                 menu={{
                   items: [
-                      { key: 'transfer', label: 'Chuyển giao', icon: <SwapOutlined /> },
+                      { key: 'transfer', label: 'Chuyển giao', icon: <SwapOutlined />, disabled: !can('devices.transfer') },
                       {
-                        key: 'print', label: 'In phiếu', icon: <PrinterOutlined />,
+                        key: 'print', label: 'In phiếu', icon: <PrinterOutlined />, disabled: !can('devices.print'),
                         children: [
                           { key: 'repair', label: 'Phiếu ghi nhận tình trạng (PSC)' },
                           { key: 'handover', label: 'Biên bản bàn giao (BCKT)' },
@@ -449,12 +468,12 @@ export function DeviceDetailPage() {
               >
                 <Button>Thao tác khác <DownOutlined /></Button>
               </Dropdown>}
-            <Button type={canMaintain ? 'default' : 'primary'} icon={<WarningOutlined />} onClick={() => setReportOpen(true)}>
+            {can('device_events.create', true) && <Button type={staff ? 'default' : 'primary'} icon={<WarningOutlined />} onClick={() => setReportOpen(true)}>
               Báo sự cố
-            </Button>
-            {canMaintain && (
+            </Button>}
+            {can('device_events.update') && (
               <Button type="primary" icon={<ToolOutlined />} loading={openingResolve} onClick={openResolve}>
-                Xử lý sự cố
+                Xử lý
               </Button>
             )}
           </Space>
@@ -576,13 +595,11 @@ export function DeviceDetailPage() {
           {d.legalDocumentRef ? (
             <div>
               <FileOutlined style={{ marginRight: 8, color: '#1D7ABF' }} />
-              <a
+              <ProtectedFileLink
                 href={maintenanceContractUrl(deviceId, d.legalDocumentRef)}
-                target="_blank"
-                rel="noreferrer"
               >
                 {d.legalDocumentRef}
-              </a>
+              </ProtectedFileLink>
             </div>
           ) : (
             <Empty
@@ -590,7 +607,7 @@ export function DeviceDetailPage() {
               description="Chưa có hợp đồng bảo trì"
             />
           )}
-          {canMaintain && (
+          {can('device_files.manage') && (
             <Upload
               showUploadList={false}
               beforeUpload={(file) => {
@@ -628,7 +645,7 @@ export function DeviceDetailPage() {
               label: 'Thiết bị con',
               children: (
                 <>
-                  {canMaintain && (
+                  {can('devices.create') && (
                     <Card size="small" type="inner" title="Thêm thiết bị con" style={{ marginBottom: 16 }}>
                       <Form
                         form={childForm}
@@ -693,7 +710,7 @@ export function DeviceDetailPage() {
                     renderItem={(f) => (
                       <List.Item
                         actions={
-                          canMaintain && f.path?.toLowerCase().endsWith('.pdf')
+                          can('digital_signing.preview') && f.path?.toLowerCase().endsWith('.pdf')
                             ? [
                                 <Button
                                   key="sign"
@@ -707,9 +724,9 @@ export function DeviceDetailPage() {
                         }
                       >
                         <FileOutlined style={{ marginRight: 8, color: '#1D7ABF' }} />
-                        <a href={fileUrl(f.path)} target="_blank" rel="noreferrer" title={f.description}>
+                        <ProtectedFileLink href={fileUrl(f.path)} title={f.description}>
                           {f.path?.split(/[/\\]/).pop() || f.description || 'Tài liệu'}
-                        </a>
+                        </ProtectedFileLink>
                       </List.Item>
                     )}
                   />
@@ -719,7 +736,7 @@ export function DeviceDetailPage() {
             {
               key: 'camera',
               label: 'Chụp ảnh',
-              children: canMaintain ? (
+              children: can('device_files.manage') ? (
                 <DeviceCameraCapture
                   deviceId={deviceId}
                   onDone={() => queryClient.invalidateQueries({ queryKey: ['device', deviceId] })}
@@ -762,7 +779,7 @@ export function DeviceDetailPage() {
                   action={<Button size="small" onClick={() => legalQuery.refetch()}>Thử lại</Button>} />
               ) : !legalQuery.data ? (
                 <Empty description="Chưa có hồ sơ pháp lý">
-                  {canMaintain && (
+                  {can('legal_documents.read') && (
                     <Link to="/legal-documents">
                       <Button type="link">Quản lý hồ sơ pháp lý</Button>
                     </Link>
@@ -805,12 +822,12 @@ export function DeviceDetailPage() {
                   {legalQuery.data.filePath && (
                     <div style={{ marginTop: 12 }}>
                       <FileOutlined style={{ marginRight: 8 }} />
-                      <a href={fileUrl(legalQuery.data.filePath)} target="_blank" rel="noreferrer">
+                      <ProtectedFileLink href={fileUrl(legalQuery.data.filePath)}>
                         Tài liệu hồ sơ
-                      </a>
+                      </ProtectedFileLink>
                     </div>
                   )}
-                  {canMaintain && (
+                  {can('device_files.manage') && (
                     <Space style={{ marginTop: 16 }}>
                       <Upload
                         showUploadList={false}
@@ -835,7 +852,9 @@ export function DeviceDetailPage() {
               key: 'usage',
               label: 'Nhật ký sử dụng',
               children: (
-                <DeviceUsageLogsPanel deviceId={deviceId} canEdit={canMaintain} />
+                can('usage_logs.read', true)
+                  ? <DeviceUsageLogsPanel deviceId={deviceId} canEdit={can('usage_logs.create')} />
+                  : null
               ),
             },
             {
@@ -843,9 +862,19 @@ export function DeviceDetailPage() {
               label: 'Vật tư đi kèm',
               children: (
                 <>
-                  {canMaintain && (
+                  {(can('device_supplies.manage') || can('device_supplies.import')) && (
                     <Card size="small" type="inner" title="Thêm vật tư đi kèm" style={{ marginBottom: 16 }}>
-                      <Form
+                      {can('device_supplies.import') && <Space wrap style={{ marginBottom: 12 }}>
+                        <Button loading={downloadSupplyTemplate.isPending} onClick={() => downloadSupplyTemplate.mutate()}>
+                          Tải mẫu Excel
+                        </Button>
+                        <CatalogExcelImport
+                          endpoint={`/api/devices/${deviceId}/supplies/import`}
+                          label="vật tư đi kèm"
+                          onImported={() => queryClient.invalidateQueries({ queryKey: ['device-supplies', deviceId] })}
+                        />
+                      </Space>}
+                      {can('device_supplies.manage') && <Form
                         form={supplyForm}
                         layout="inline"
                         onFinish={(v) => addSupplyMutation.mutate(v)}
@@ -869,7 +898,7 @@ export function DeviceDetailPage() {
                             Thêm
                           </Button>
                         </Form.Item>
-                      </Form>
+                      </Form>}
                     </Card>
                   )}
                   <Table
@@ -880,7 +909,7 @@ export function DeviceDetailPage() {
                       { title: 'Tên vật tư', dataIndex: 'name' },
                       { title: 'Đơn vị', dataIndex: 'unit' },
                       { title: 'Số lượng', dataIndex: 'quantity' },
-                      ...(canMaintain
+                      ...(can('device_supplies.manage')
                         ? [
                             {
                               title: '',
@@ -921,7 +950,7 @@ export function DeviceDetailPage() {
                   <Form.Item name="nfc" label="Mã NFC">
                     <Input placeholder="Mã NFC (nếu có)" />
                   </Form.Item>
-                  {canMaintain && (
+                  {can('devices.update') && (
                     <Button type="primary" htmlType="submit" loading={qrMutation.isPending}>
                       Lưu mã
                     </Button>

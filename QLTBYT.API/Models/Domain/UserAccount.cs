@@ -34,6 +34,9 @@ public class UserAccount
     [Column("LoaiTK")]
     public int? AccountType { get; set; }
 
+    public int? RoleId { get; set; }
+    public Role? AssignedRole { get; set; }
+
     public string? SigningUserId { get; set; }
     public string? SigningSerialNumber { get; set; }
 

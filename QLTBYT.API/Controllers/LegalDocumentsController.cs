@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Legal;
 using QLTBYT.API.Services;
@@ -9,7 +10,7 @@ namespace QLTBYT.API.Controllers;
 [ApiController]
 [Route("api/legal-documents")]
 // Cùng quyền menu Hồ sơ pháp lý: ban lãnh đạo và tổ kho. Nhân viên khoa không xem danh sách.
-[Authorize(Policy = "TechnicianAndAbove")]
+[ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
 public class LegalDocumentsController : ControllerBase
 {
     private readonly ILegalDocumentService _legalService;
@@ -20,6 +21,7 @@ public class LegalDocumentsController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.LegalDocumentsRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<LegalDocumentDto>>>> GetAll()
     {
         var list = await _legalService.GetAllAsync();
@@ -27,6 +29,7 @@ public class LegalDocumentsController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.LegalDocumentsRead)]
     public async Task<ActionResult<ApiResponse<LegalDocumentDto>>> GetById(int id)
     {
         var item = await _legalService.GetByIdAsync(id);
@@ -36,6 +39,7 @@ public class LegalDocumentsController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.LegalDocumentsCreate)]
     public async Task<ActionResult<ApiResponse<LegalDocumentDto>>> Create([FromBody] CreateLegalDocumentRequest request)
     {
         try
@@ -50,6 +54,7 @@ public class LegalDocumentsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.LegalDocumentsUpdate)]
     public async Task<ActionResult<ApiResponse<LegalDocumentDto>>> Update(int id, [FromBody] UpdateLegalDocumentRequest request)
     {
         try
@@ -66,7 +71,7 @@ public class LegalDocumentsController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.LegalDocumentsDelete)]
     public async Task<ActionResult<ApiResponse<object>>> Delete(int id)
     {
         var ok = await _legalService.DeleteAsync(id);
@@ -76,7 +81,7 @@ public class LegalDocumentsController : ControllerBase
     }
 
     [HttpPost("{id:int}/file")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.LegalDocumentsAttach)]
     [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<LegalDocumentDto>>> UploadFile(int id, IFormFile file)
     {

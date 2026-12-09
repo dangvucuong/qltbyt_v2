@@ -1,4 +1,6 @@
+using ClosedXML.Excel;
 using Microsoft.AspNetCore.Authorization;
+using QLTBYT.API.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Device;
@@ -11,7 +13,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/devices")]
-[Authorize(Policy = "AllUsers")]
+[ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
 public class DevicesController : ControllerBase
 {
     private readonly IDeviceService _deviceService;
@@ -35,6 +37,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesRead)]
     public async Task<ActionResult<ApiResponse<PagedResult<DeviceListDto>>>> GetDevices(
         [FromQuery] DeviceQueryParams queryParams)
     {
@@ -43,6 +46,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesRead)]
     public async Task<ActionResult<ApiResponse<DeviceDetailDto>>> GetDevice(int id)
     {
         var device = await _deviceService.GetDeviceByIdAsync(id);
@@ -55,6 +59,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpGet("{id:int}/children")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesRead)]
     public async Task<IActionResult> GetChildren(int id)
     {
         var children = await _deviceService.GetChildrenAsync(id);
@@ -62,7 +67,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesCreate)]
     public async Task<ActionResult<ApiResponse<DeviceDetailDto>>> CreateDevice([FromBody] CreateDeviceRequest request)
     {
         try
@@ -78,7 +83,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Policy = "AllUsers")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesUpdate)]
     public async Task<ActionResult<ApiResponse<DeviceDetailDto>>> UpdateDevice(int id, [FromBody] UpdateDeviceRequest request)
     {
         var device = await _deviceService.UpdateDeviceAsync(id, request);
@@ -91,7 +96,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesDelete)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteDevice(int id)
     {
         var ok = await _deviceService.DeleteDeviceAsync(id);
@@ -104,7 +109,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPost("{id:int}/files")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceFilesManage)]
     [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<DeviceFileDto>>> UploadFile(
         int id,
@@ -132,7 +137,7 @@ public class DevicesController : ControllerBase
     /// Upload hợp đồng bảo trì (legacy: HDBaotri/{id}/ + lưu tên file vào IDHoso).
     /// </summary>
     [HttpPost("{id:int}/maintenance-contract")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceFilesManage)]
     [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<object>>> UploadMaintenanceContract(int id, IFormFile file)
     {
@@ -157,6 +162,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPost("{id:int}/events")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceEventsCreate)]
     public async Task<ActionResult<ApiResponse<EventDetailDto>>> CreateDeviceEvent(
         int id,
         [FromBody] CreateDeviceEventRequest request)
@@ -177,6 +183,7 @@ public class DevicesController : ControllerBase
     /// kind: image | report
     /// </summary>
     [HttpGet("{id:int}/incident-files")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesRead)]
     public async Task<ActionResult<ApiResponse<List<DeviceFileDto>>>> GetIncidentFiles(
         int id,
         [FromQuery] string? kind = null)
@@ -186,7 +193,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPost("{id:int}/incident-files")]
-    [Authorize(Policy = "AllUsers")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceEventsAttach)]
     [RequestSizeLimit(20 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<DeviceFileDto>>> UploadIncidentFile(
         int id,
@@ -209,6 +216,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpGet("{id:int}/legal-document")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesRead)]
     public async Task<ActionResult<ApiResponse<LegalDocumentDto>>> GetLegalDocument(int id)
     {
         var doc = await _legalDocumentService.GetForDeviceAsync(id);
@@ -218,7 +226,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPut("{id:int}/legal-document")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceDocumentsUpdate)]
     public async Task<ActionResult<ApiResponse<object>>> LinkLegalDocument(int id, [FromBody] LinkDeviceLegalRequest request)
     {
         var ok = await _legalDocumentService.LinkDeviceAsync(id, request.LegalDocumentId);
@@ -228,7 +236,7 @@ public class DevicesController : ControllerBase
     }
     
     [HttpPost("{id:int}/captures")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceFilesManage)]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<DeviceFileDto>>> CapturePhoto(int id, IFormFile file)
     {
@@ -241,7 +249,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPost("{id:int}/transfer")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesTransfer)]
     public async Task<ActionResult<ApiResponse<DeviceDetailDto>>> Transfer(int id, [FromBody] TransferDeviceRequest request)
     {
         var dto = await _deviceService.TransferDeviceAsync(id, request);
@@ -251,6 +259,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpGet("{id:int}/history")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<DeviceHistoryItemDto>>>> GetHistory(int id)
     {
         var list = await _deviceService.GetDeviceHistoryAsync(id);
@@ -259,6 +268,7 @@ public class DevicesController : ControllerBase
 
     /// <summary>Báo cáo phân tích vòng đời thiết bị (DeviceLifecycleReport).</summary>
     [HttpGet("{id:int}/lifecycle")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesRead)]
     public async Task<ActionResult<ApiResponse<DeviceLifecycleReportDto>>> GetLifecycle(int id)
     {
         var report = await _deviceService.GetLifecycleReportAsync(id);
@@ -268,6 +278,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPut("{id:int}/qr")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesUpdate)]
     public async Task<ActionResult<ApiResponse<DeviceDetailDto>>> UpdateQr(int id, [FromBody] UpdateDeviceQrRequest request)
     {
         var dto = await _deviceService.UpdateQrAsync(id, request);
@@ -277,14 +288,56 @@ public class DevicesController : ControllerBase
     }
 
     [HttpGet("{id:int}/supplies")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<DeviceSupplyDto>>>> GetSupplies(int id)
     {
         var list = await _deviceService.GetSuppliesAsync(id);
         return Ok(ApiResponse<IReadOnlyList<DeviceSupplyDto>>.CreateSuccess(list));
     }
 
+    [HttpGet("supplies/import-template")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceSuppliesImport)]
+    public IActionResult DownloadSuppliesImportTemplate()
+    {
+        using var workbook = new XLWorkbook();
+        var sheet = workbook.Worksheets.Add("Vật tư đi kèm");
+        for (var index = 0; index < DeviceService.SupplyExcelHeaders.Length; index++)
+            sheet.Cell(1, index + 1).Value = DeviceService.SupplyExcelHeaders[index];
+        sheet.Row(1).Style.Font.Bold = true;
+        sheet.ColumnsUsed().AdjustToContents();
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return File(stream.ToArray(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            "Mau_vat_tu_di_kem.xlsx");
+    }
+
+    [HttpPost("{id:int}/supplies/import")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceSuppliesImport)]
+    [RequestSizeLimit(10 * 1024 * 1024)]
+    public async Task<IActionResult> ImportSupplies(int id, IFormFile file)
+    {
+        if (file is null || file.Length == 0 ||
+            !string.Equals(Path.GetExtension(file.FileName), ".xlsx", StringComparison.OrdinalIgnoreCase))
+            return BadRequest(ApiResponse<object>.CreateFail("Vui lòng chọn tệp Excel .xlsx có dữ liệu."));
+
+        await using var stream = file.OpenReadStream();
+        try
+        {
+            var imported = await _deviceService.ImportSuppliesExcelAsync(id, stream);
+            return Ok(ApiResponse<object>.CreateSuccess(new { imported }));
+        }
+        catch (ExcelImportValidationException ex)
+        {
+            return BadRequest(new ApiResponse<ExcelImportReport> { Data = ex.Report, Message = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(ApiResponse<object>.CreateFail(ex.Message));
+        }
+    }
+
     [HttpPost("{id:int}/supplies")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceSuppliesManage)]
     public async Task<ActionResult<ApiResponse<DeviceSupplyDto>>> AddSupply(int id, [FromBody] CreateDeviceSupplyRequest request)
     {
         try
@@ -299,7 +352,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpDelete("{id:int}/supplies/{supplyId:int}")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DeviceSuppliesManage)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteSupply(int id, int supplyId)
     {
         var ok = await _deviceService.DeleteSupplyAsync(id, supplyId);
@@ -309,6 +362,7 @@ public class DevicesController : ControllerBase
 
     /// <summary>Nhật ký sử dụng theo thiết bị (legacy SudungTB.aspx).</summary>
     [HttpGet("{id:int}/usage-logs")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.UsageLogsRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<UsageLogDto>>>> GetUsageLogs(
         int id,
         [FromQuery] DateTime? fromDate,
@@ -329,7 +383,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPost("{id:int}/usage-logs")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.UsageLogsCreate)]
     public async Task<ActionResult<ApiResponse<UsageLogDto>>> UpsertUsageLog(
         int id,
         [FromBody] CreateUsageLogRequest request)
@@ -352,7 +406,7 @@ public class DevicesController : ControllerBase
     }
 
     [HttpPost("import")]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesImport)]
     [RequestSizeLimit(10 * 1024 * 1024)]
     public async Task<ActionResult<ApiResponse<object>>> ImportExcel(IFormFile file)
     {

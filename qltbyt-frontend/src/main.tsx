@@ -9,10 +9,12 @@ import { App } from './App';
 import './index.css';
 import { useAuthStore } from './store/authStore';
 import { appTheme } from './theme/appTheme';
+import { refreshSessionPermissions } from './api/axiosClient';
 
 dayjs.locale('vi');
 
 useAuthStore.getState().hydrate();
+void refreshSessionPermissions().catch(() => undefined);
 
 const queryClient = new QueryClient({
   defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },

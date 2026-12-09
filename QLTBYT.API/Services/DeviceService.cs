@@ -162,6 +162,9 @@ public partial class DeviceService : IDeviceService
 
     public async Task<DeviceDetailDto> CreateDeviceAsync(CreateDeviceRequest request)
     {
+        if (!IsOrganizationAllowed(request.OrganizationId))
+            throw new InvalidOperationException("Khoa/phòng sử dụng nằm ngoài phạm vi được phân công.");
+
         var code = string.IsNullOrWhiteSpace(request.DeviceCode) ? null : request.DeviceCode.Trim();
         if (code != null)
         {
@@ -195,6 +198,9 @@ public partial class DeviceService : IDeviceService
         {
             return null;
         }
+
+        if (!IsOrganizationAllowed(request.OrganizationId))
+            return null;
 
         _mapper.Map(request, entity);
         if (!string.IsNullOrWhiteSpace(request.ParentDeviceCode) &&

@@ -11,6 +11,9 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<UserAccount> UserAccounts => Set<UserAccount>();
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<Permission> Permissions => Set<Permission>();
+    public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<Organization> Organizations => Set<Organization>();
     public DbSet<OrganizationType> OrganizationTypes => Set<OrganizationType>();
     public DbSet<DeviceType> DeviceTypes => Set<DeviceType>();
@@ -40,6 +43,33 @@ public class AppDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+
+        modelBuilder.Entity<Role>(entity =>
+        {
+            entity.HasIndex(x => x.Code).IsUnique();
+            entity.Property(x => x.Code).HasMaxLength(100);
+            entity.Property(x => x.Name).HasMaxLength(200);
+            entity.Property(x => x.Description).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<Permission>(entity =>
+        {
+            entity.HasIndex(x => x.Code).IsUnique();
+            entity.Property(x => x.Code).HasMaxLength(100);
+            entity.Property(x => x.Name).HasMaxLength(200);
+            entity.Property(x => x.Group).HasMaxLength(100);
+            entity.Property(x => x.Description).HasMaxLength(500);
+        });
+
+        modelBuilder.Entity<RolePermission>(entity =>
+        {
+            entity.HasKey(x => new { x.RoleId, x.PermissionId });
+            entity.HasOne<Role>().WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.NoAction);
+            entity.HasOne<Permission>().WithMany().HasForeignKey(x => x.PermissionId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<UserAccount>()
+            .HasOne(x => x.AssignedRole).WithMany().HasForeignKey(x => x.RoleId).OnDelete(DeleteBehavior.NoAction);
 
         modelBuilder.Entity<Device>(entity =>
         {

@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using QLTBYT.API.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QLTBYT.API.Helpers;
 using QLTBYT.API.Models.Common;
@@ -10,7 +11,6 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/reports")]
-[Authorize(Policy = "ReportsAccess")]
 public class ReportsController : ControllerBase
 {
     private readonly IReportService _reportService;
@@ -23,6 +23,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("devices/summary")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.ReportsRead)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<ActionResult<ApiResponse<DeviceReportSummaryDto>>> GetSummary([FromQuery] int expiringWithinDays = 30)
     {
         var data = await _reportService.GetDeviceReportSummaryAsync(expiringWithinDays);
@@ -30,6 +32,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("devices/grid")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.ReportsRead)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<ActionResult<ApiResponse<PagedResult<DeviceReportRowDto>>>> GetDeviceGrid([FromQuery] DeviceQueryParams query)
     {
         var data = await _reportService.GetDeviceReportGridAsync(query);
@@ -37,6 +41,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("devices/export")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesExport)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> ExportDevices()
     {
         var bytes = await _reportService.ExportDevicesExcelAsync();
@@ -44,6 +50,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("assets/export")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.ReportsExport)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> ExportAssets()
     {
         var bytes = await _reportService.ExportAssetsExcelAsync();
@@ -51,6 +59,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("devices/expiring/export")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesExport)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> ExportExpiring([FromQuery] int withinDays = 90)
     {
         var bytes = await _reportService.ExportExpiringInspectionExcelAsync(withinDays);
@@ -58,6 +68,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("events/export")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.ReportsExport)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> ExportEvents()
     {
         var bytes = await _reportService.ExportEventsExcelAsync();
@@ -65,6 +77,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("warehouse/export")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseReportExport)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> ExportWarehouse([FromQuery] DateTime? from, [FromQuery] DateTime? to)
     {
         var start = from?.Date ?? DateTime.Today.AddMonths(-1);
@@ -75,6 +89,8 @@ public class ReportsController : ControllerBase
 
     /// <summary>viewrp.aspx?type=0 — Phiếu ghi nhận tình trạng thiết bị (PSC / rpPhieusuachua)</summary>
     [HttpGet("devices/{id:int}/print/repair")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesPrint)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> PrintRepair(int id, [FromQuery] string? format)
     {
         var html = await _reportService.GetDeviceRepairPrintHtmlAsync(id);
@@ -83,6 +99,8 @@ public class ReportsController : ControllerBase
 
     /// <summary>viewrp.aspx?type=1 — Biên bản bàn giao (BCKT / prBCKT)</summary>
     [HttpGet("devices/{id:int}/print/handover")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesPrint)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> PrintHandover(int id, [FromQuery] string? format)
     {
         var html = await _reportService.GetDeviceHandoverPrintHtmlAsync(id);
@@ -91,11 +109,15 @@ public class ReportsController : ControllerBase
 
     /// <summary>Alias cũ — cùng biên bản bàn giao BCKT.</summary>
     [HttpGet("devices/{id:int}/print/inspection")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesPrint)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> PrintInspection(int id, [FromQuery] string? format) =>
         await PrintHandover(id, format);
 
     /// <summary>viewrp.aspx?type=2 — Phiếu ghi nhận xử lý / nghiệm thu (PNT / rpPhieuNT)</summary>
     [HttpGet("devices/{id:int}/print/acceptance")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.DevicesPrint)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> PrintAcceptance(int id, [FromQuery] string? format)
     {
         var html = await _reportService.GetDeviceAcceptancePrintHtmlAsync(id);
@@ -115,6 +137,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("baocao/assets")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.ReportsRead)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<ActionResult<ApiResponse<PagedResult<BaocaoAssetRowDto>>>> GetBaocaoAssets(
         [FromQuery] BaocaoAssetQueryParams query)
     {
@@ -123,6 +147,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("baocao/assets/export")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.ReportsExport)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> ExportBaocaoAssets([FromQuery] BaocaoAssetQueryParams query)
     {
         var bytes = await _reportService.ExportBaocaoAssetStatisticsExcelAsync(query);
@@ -130,6 +156,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("baocao/operational")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.ReportsRead)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<ActionResult<ApiResponse<PagedResult<BaocaoOperationalRowDto>>>> GetBaocaoOperational(
         [FromQuery] BaocaoOperationalQueryParams query)
     {
@@ -138,6 +166,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("baocao/operational/export")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.ReportsExport)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<IActionResult> ExportBaocaoOperational([FromQuery] BaocaoOperationalQueryParams query)
     {
         var bytes = await _reportService.ExportBaocaoOperationalStatisticsExcelAsync(query);
@@ -145,6 +175,8 @@ public class ReportsController : ControllerBase
     }
 
     [HttpGet("baocao/usage/amount-options")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.ReportsRead)]
+    [ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
     public async Task<ActionResult<ApiResponse<List<BaocaoAmountOptionDto>>>> GetUsageAmountOptions(
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to)

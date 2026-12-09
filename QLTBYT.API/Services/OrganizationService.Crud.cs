@@ -50,6 +50,8 @@ public partial class OrganizationService : IOrganizationService
 
     public async Task<OrganizationListDto?> GetOrganizationAsync(int id)
     {
+        if (!IsOrganizationAllowed(id)) return null;
+
         var o = await _context.Organizations.AsNoTracking()
             .Include(x => x.OrganizationType)
             .FirstOrDefaultAsync(x => x.Id == id);
@@ -70,6 +72,8 @@ public partial class OrganizationService : IOrganizationService
 
     public async Task<OrganizationListDto?> UpdateOrganizationAsync(int id, UpdateOrganizationRequest request)
     {
+        if (!IsOrganizationAllowed(id)) return null;
+
         var entity = await _context.Organizations.FirstOrDefaultAsync(o => o.Id == id);
         if (entity is null) return null;
         if (request.Name is not null) entity.Name = request.Name.Trim();
@@ -85,6 +89,8 @@ public partial class OrganizationService : IOrganizationService
 
     public async Task<bool> DeleteOrganizationAsync(int id)
     {
+        if (!IsOrganizationAllowed(id)) return false;
+
         var hasDevices = await _context.Devices.AnyAsync(d => d.OrganizationId == id);
         if (hasDevices)
             throw new InvalidOperationException("Không xóa đơn vị còn thiết bị.");
@@ -95,6 +101,9 @@ public partial class OrganizationService : IOrganizationService
         await _context.SaveChangesAsync();
         return true;
     }
+
+    private bool IsOrganizationAllowed(int id) =>
+        !_currentUser.MustFilterByOrganization || _currentUser.OrganizationIds.Contains(id);
 
     private static Organization NewOrganization(CreateOrganizationRequest request) => new()
     {

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Personnel;
 using QLTBYT.API.Services;
@@ -8,7 +9,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/personnel")]
-[Authorize(Policy = "TechnicianAndAbove")]
+[ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
 public class PersonnelController : ControllerBase
 {
     private readonly IPersonnelService _personnelService;
@@ -19,6 +20,7 @@ public class PersonnelController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.PersonnelRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<PersonnelDto>>>> GetAll()
     {
         var list = await _personnelService.GetAllAsync();
@@ -26,6 +28,7 @@ public class PersonnelController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.PersonnelRead)]
     public async Task<ActionResult<ApiResponse<PersonnelDto>>> GetById(int id)
     {
         var item = await _personnelService.GetByIdAsync(id);
@@ -35,6 +38,7 @@ public class PersonnelController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.PersonnelCreate)]
     public async Task<ActionResult<ApiResponse<PersonnelDto>>> Create([FromBody] CreatePersonnelRequest request)
     {
         try
@@ -49,6 +53,7 @@ public class PersonnelController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.PersonnelUpdate)]
     public async Task<ActionResult<ApiResponse<PersonnelDto>>> Update(int id, [FromBody] UpdatePersonnelRequest request)
     {
         var item = await _personnelService.UpdateAsync(id, request);
@@ -58,6 +63,7 @@ public class PersonnelController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.PersonnelDelete)]
     public async Task<ActionResult<ApiResponse<object>>> Delete(int id)
     {
         var ok = await _personnelService.DeleteAsync(id);

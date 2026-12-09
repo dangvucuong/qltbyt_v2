@@ -7,6 +7,8 @@ import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?worker&url';
 import axiosClient from '@/api/axiosClient';
 import { userMessage } from '@/utils/userMessage';
 import { apiUrl } from '@/utils/apiBase';
+import { ProtectedFileLink } from '@/components/ProtectedFileLink';
+import { useAuthStore } from '@/store/authStore';
 import type { DeviceFile } from '@/types/api';
 import axios from 'axios';
 import { useQueryClient } from '@tanstack/react-query';
@@ -37,6 +39,8 @@ export function PrintSigningPanel({ deviceId, sessionId, pdfUrl }: {
   deviceId: number; sessionId: string; pdfUrl: string;
 }) {
   const queryClient = useQueryClient();
+  const token = useAuthStore((state) => state.token);
+  const protectedMode = useAuthStore((state) => state.user?.permissionModeEnabled);
   const canvas = useRef<HTMLCanvasElement>(null);
   const viewport = useRef<PageViewport>();
   const [loaded, setLoaded] = useState<{ url: string; pdf: PDFDocumentProxy }>();
@@ -57,7 +61,8 @@ export function PrintSigningPanel({ deviceId, sessionId, pdfUrl }: {
   const document = loaded?.url === activeUrl ? loaded.pdf : undefined;
 
   useEffect(() => {
-    const task = getDocument({ url: activeUrl, isEvalSupported: false });
+    const task = getDocument({ url: activeUrl, isEvalSupported: false,
+      httpHeaders: signedUrl && protectedMode && token ? { Authorization: `Bearer ${token}` } : undefined });
     let cancelled = false;
     setReady(false);
     void task.promise.then((pdf) => {
@@ -68,7 +73,7 @@ export function PrintSigningPanel({ deviceId, sessionId, pdfUrl }: {
         : 'Không hiển thị được nội dung phiếu PDF.');
     });
     return () => { cancelled = true; void task.destroy().catch(() => undefined); };
-  }, [activeUrl, signedUrl]);
+  }, [activeUrl, signedUrl, protectedMode, token]);
 
   useEffect(() => {
     if (!document || !canvas.current) return;
@@ -172,7 +177,7 @@ export function PrintSigningPanel({ deviceId, sessionId, pdfUrl }: {
         }}>{choosing ? 'Khoanh lại' : 'Ký số'}</Button>}
         {choosing && <Button type="primary" loading={busy} disabled={!selection || !ready}
           onClick={() => void sign()}>Xác nhận ký</Button>}
-        {signedUrl && <Button type="primary" href={signedUrl} target="_blank" rel="noreferrer">Mở phiếu đã ký</Button>}
+        {signedUrl && <ProtectedFileLink href={signedUrl}>Tải phiếu đã ký</ProtectedFileLink>}
         {error && (status?.state === 'pending' || status?.state === 'signed') &&
           <Button onClick={() => {
             setError('');

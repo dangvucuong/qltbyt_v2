@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { useAuthStore } from '@/store/authStore';
+import { hasPermission } from '@/utils/permissions';
 import {
   Button,
   Collapse,
@@ -117,6 +119,11 @@ interface AssetSectionProps {
   exportName: string;
 }
 
+function ReportExportButton({ onExport }: { onExport: () => void }) {
+  const canExport = useAuthStore((state) => hasPermission(state.user, 'reports.export', true));
+  return <Button disabled={!canExport} type="primary" icon={<FileExcelOutlined />} onClick={onExport}>Xuất Excel</Button>;
+}
+
 function AssetReportSection({
   active,
   section,
@@ -164,9 +171,7 @@ function AssetReportSection({
             setPage(1);
           }}
         />
-        <Button type="primary" icon={<FileExcelOutlined />} onClick={onExport}>
-          Xuất Excel
-        </Button>
+        <ReportExportButton onExport={onExport} />
       </Space>
       <Table
         rowKey="id"
@@ -265,9 +270,7 @@ function OperationalReportSection({
             />
           </>
         )}
-        <Button type="primary" icon={<FileExcelOutlined />} onClick={onExport}>
-          Xuất Excel
-        </Button>
+        <ReportExportButton onExport={onExport} />
       </Space>
       <Table
         rowKey={(r: BaocaoOperationalRow, i) => `${r.id ?? 'f'}-${i}`}
@@ -403,9 +406,7 @@ function UsageSection({ active }: { active: boolean }) {
             setPage(1);
           }}
         />
-        <Button type="primary" icon={<FileExcelOutlined />} onClick={onExport}>
-          Xuất Excel
-        </Button>
+        <ReportExportButton onExport={onExport} />
       </Space>
       <Table
         rowKey={(r: BaocaoOperationalRow) => String(r.id)}
@@ -492,9 +493,7 @@ function InspectionSection({ active }: { active: boolean }) {
             setPage(1);
           }}
         />
-        <Button type="primary" icon={<FileExcelOutlined />} onClick={onExport}>
-          Xuất Excel
-        </Button>
+        <ReportExportButton onExport={onExport} />
       </Space>
       <Table
         rowKey={(r: BaocaoOperationalRow, i) => `${r.id ?? 'f'}-${i}`}

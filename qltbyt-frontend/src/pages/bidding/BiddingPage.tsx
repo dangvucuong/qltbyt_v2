@@ -1,3 +1,4 @@
+import { hasPermission } from '@/utils/permissions';
 import {
   Button,
   Card,
@@ -35,8 +36,8 @@ const biddingWrapCell = {
 const BIDDING_WRAP_COL_WIDTH = 280;
 
 export function BiddingPage() {
-  const role = useAuthStore((s) => s.user?.role);
-  const isAdmin = role === 'Admin';
+  const user = useAuthStore((s) => s.user);
+  const isAdmin = hasPermission(user, 'bidding.manage', user?.role === 'Admin');
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<BiddingPackageItem | null>(null);

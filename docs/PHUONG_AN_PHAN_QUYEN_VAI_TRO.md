@@ -6,6 +6,8 @@ Admin tạo vai trò, chọn quyền theo từng thao tác và gán vai trò cho
 
 ## Hiện trạng
 
+Quản trị hệ thống có toàn bộ quyền chức năng, được cấu hình quyền cho vai trò tùy chỉnh và gán một vai trò cho từng tài khoản. Vai trò quản trị hệ thống luôn giữ toàn bộ quyền, kể cả quyền mới được bổ sung. Phân công khoa/phòng tiếp tục xác định phạm vi dữ liệu theo quy tắc hiện hành.
+
 - API dùng các vai trò cố định `Admin`, `Technician`, `User` và một số policy dựa vào `LoaiTK` trong `QLTBYT.API/Program.cs`.
 - Giao diện dùng role và `accountType` để hiển thị chức năng trong `qltbyt-frontend/src/utils/permissions.ts`.
 - Backend giới hạn phạm vi dữ liệu theo khoa qua `CurrentUserService` và các service nghiệp vụ. Cần rà soát cả danh sách, chi tiết, thao tác ghi, nhập và xuất dữ liệu.

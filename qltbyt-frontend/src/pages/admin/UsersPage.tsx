@@ -2,7 +2,8 @@ import { Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Table, mes
 import { PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import axiosClient from '@/api/axiosClient';
+import axiosClient, { refreshSessionPermissions } from '@/api/axiosClient';
+import { getRoles, rolesKey } from '@/api/rolesApi';
 import type { ApiResponse, OrganizationItem } from '@/types/api';
 import type { CreateUserPayload, UpdateUserPayload, UserAccountItem } from '@/types/phase2';
 import { PageHeader } from '@/components/PageHeader';
@@ -23,6 +24,7 @@ type UserFormValues = {
   phone?: string;
   email?: string;
   accountType?: number;
+  roleId?: number;
   organizationIdList?: number[];
   signingUserId?: string;
   signingSerialNumber?: string;
@@ -34,6 +36,7 @@ export function UsersPage() {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<UserAccountItem | null>(null);
   const [form] = Form.useForm<UserFormValues>();
+  const rolesQuery = useQuery({ queryKey: rolesKey, queryFn: getRoles });
 
   const usersQuery = useQuery({
     queryKey: ['users'],
@@ -62,6 +65,7 @@ export function UsersPage() {
           phone: values.phone,
           email: values.email,
           accountType: values.accountType,
+          roleId: values.roleId,
           organizationIds,
           signingUserId: values.signingUserId?.trim() ?? '',
           signingSerialNumber: values.signingSerialNumber?.trim() ?? '',
@@ -77,6 +81,7 @@ export function UsersPage() {
           phone: values.phone,
           email: values.email,
           accountType: values.accountType!,
+          roleId: values.roleId,
           organizationIds,
           signingUserId: values.signingUserId?.trim() ?? '',
           signingSerialNumber: values.signingSerialNumber?.trim() ?? '',
@@ -90,6 +95,8 @@ export function UsersPage() {
       setEditing(null);
       form.resetFields();
       queryClient.invalidateQueries({ queryKey: ['users'] });
+      void queryClient.invalidateQueries({ queryKey: rolesKey });
+      void refreshSessionPermissions().catch(() => undefined);
     },
     onError: (e: unknown) => {
       const err = e as {
@@ -157,7 +164,7 @@ export function UsersPage() {
             { title: 'Họ tên', dataIndex: 'fullName' },
             { title: 'Email', dataIndex: 'email' },
             { title: 'Loại TK', dataIndex: 'accountType', render: (v) => accountTypeLabel(v) },
-            { title: 'Role', dataIndex: 'role' },
+            { title: 'Vai trò', dataIndex: 'roleName', render: (name) => name || 'Chưa gán' },
             {
               title: 'Khoa/phòng',
               dataIndex: 'organizationIds',
@@ -185,6 +192,7 @@ export function UsersPage() {
                           r.accountType === undefined || r.accountType === null
                             ? undefined
                             : Number(r.accountType),
+                        roleId: r.roleId ?? undefined,
                         organizationIdList: parseMaDvToIds(r.organizationIds),
                         signingUserId: r.signingUserId ?? '',
                         signingSerialNumber: r.signingSerialNumber ?? '',
@@ -245,7 +253,12 @@ export function UsersPage() {
           <Form.Item name="signingSerialNumber" label="Serial number chứng thư">
             <Input maxLength={256} autoComplete="off" />
           </Form.Item>
-          <Form.Item name="accountType" label="Loại tài khoản" rules={[{ required: true }]}>
+          <Form.Item name="roleId" label="Vai trò" rules={[{ required: true, message: 'Chọn vai trò cho tài khoản.' }]}>
+            <Select loading={rolesQuery.isLoading} disabled={rolesQuery.isError} placeholder="Chọn vai trò"
+              options={(rolesQuery.data ?? []).filter((role) => role.isActive)
+                .map((role) => ({ value: role.id, label: role.name }))} />
+          </Form.Item>
+          <Form.Item name="accountType" label="Loại tài khoản (tương thích)" rules={[{ required: true }]}>
             <Select
               options={ACCOUNT_TYPE_OPTIONS.map((t) => ({ value: t.value, label: t.label }))}
               optionFilterProp="label"

@@ -7,6 +7,8 @@ namespace QLTBYT.API.Services;
 public class CurrentUserService : ICurrentUserService
 {
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private (bool Filter, IReadOnlyList<int> Ids)? _organizationScope;
+    internal bool HasCurrentOrganizationScope => _organizationScope.HasValue;
 
     public CurrentUserService(IHttpContextAccessor httpContextAccessor)
     {
@@ -22,10 +24,13 @@ public class CurrentUserService : ICurrentUserService
     public string? OrganizationIdsRaw => GetClaim("MaDV");
 
     public IReadOnlyList<int> OrganizationIds =>
-        OrganizationScopeHelper.ParseOrganizationIds(OrganizationIdsRaw);
+        _organizationScope?.Ids ?? OrganizationScopeHelper.ParseOrganizationIds(OrganizationIdsRaw);
 
     public bool MustFilterByOrganization =>
-        Role != "Admin" && Role != "Technician";
+        _organizationScope?.Filter ?? (Role != "Admin" && Role != "Technician");
+
+    internal void SetOrganizationScope(bool filter, IReadOnlyList<int> ids) =>
+        _organizationScope = (filter, ids);
 
     private string? GetClaim(string type) =>
         _httpContextAccessor.HttpContext?.User?.FindFirstValue(type);

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Warehouse;
 using QLTBYT.API.Services;
@@ -8,7 +9,6 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/warehouse")]
-[Authorize(Policy = "WarehouseAccess")]
 public class WarehouseController : ControllerBase
 {
     private readonly IWarehouseService _warehouse;
@@ -19,6 +19,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpGet("commodities")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<CommodityDto>>>> GetCommodities()
     {
         var list = await _warehouse.GetCommoditiesAsync();
@@ -26,6 +27,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpPost("commodities/import")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseImportCatalog)]
     [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task<IActionResult> ImportExcel([FromForm] IFormFile? file)
     {
@@ -50,6 +52,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpPost("commodities")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseManage)]
     public async Task<ActionResult<ApiResponse<CommodityDto>>> CreateCommodity([FromBody] CreateCommodityRequest request)
     {
         var item = await _warehouse.CreateCommodityAsync(request);
@@ -57,6 +60,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpGet("batches")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<BatchDto>>>> GetBatches()
     {
         var list = await _warehouse.GetBatchesAsync();
@@ -64,6 +68,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpPost("batches")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseManage)]
     public async Task<ActionResult<ApiResponse<BatchDto>>> CreateBatch([FromBody] CreateBatchRequest request)
     {
         var item = await _warehouse.CreateBatchAsync(request);
@@ -71,6 +76,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpGet("imports")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<StockImportDto>>>> GetImports()
     {
         var list = await _warehouse.GetImportsAsync();
@@ -78,6 +84,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpPost("imports")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseImportStock)]
     public async Task<ActionResult<ApiResponse<StockImportDto>>> Import([FromBody] CreateStockImportRequest request)
     {
         try
@@ -92,6 +99,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpGet("exports")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<StockExportDto>>>> GetExports()
     {
         var list = await _warehouse.GetExportsAsync();
@@ -99,6 +107,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpPost("exports")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseExportStock)]
     public async Task<ActionResult<ApiResponse<StockExportDto>>> Export([FromBody] CreateStockExportRequest request)
     {
         try
@@ -113,6 +122,7 @@ public class WarehouseController : ControllerBase
     }
 
     [HttpGet("report")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.WarehouseReportRead)]
     public async Task<ActionResult<ApiResponse<WarehouseReportDto>>> Report()
     {
         var data = await _warehouse.GetReportAsync();

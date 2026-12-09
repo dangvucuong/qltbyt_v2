@@ -1,5 +1,6 @@
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Helpers;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Report;
@@ -11,14 +12,15 @@ public partial class ReportService
 {
     public async Task<PagedResult<KiemkeAssetRowDto>> GetKiemkeAssetsAsync(KiemkeAssetQueryParams query)
     {
-        var rows = await BuildKiemkeAssetRowsAsync(query);
+        var includeFinancial = !_authorization.Enabled || await CanReadInventoryFinancialAsync();
+        var rows = await BuildKiemkeAssetRowsAsync(query, includeFinancial);
         return Paginate(rows, query.Page, query.PageSize);
     }
 
     public async Task<byte[]> ExportKiemkeAssetsExcelAsync(KiemkeAssetQueryParams query)
     {
-        var rows = await BuildKiemkeAssetRowsAsync(query);
-        var includeFinancial = _currentUser.Role is "Admin" or "Technician";
+        var includeFinancial = await CanReadInventoryFinancialAsync();
+        var rows = await BuildKiemkeAssetRowsAsync(query, !_authorization.Enabled || includeFinancial);
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Kiểm kê TBYT");
         var headers = new List<string>
@@ -66,7 +68,18 @@ public partial class ReportService
         return ms.ToArray();
     }
 
-    private async Task<List<KiemkeAssetRowDto>> BuildKiemkeAssetRowsAsync(KiemkeAssetQueryParams query)
+    private Task<bool> CanReadInventoryFinancialAsync()
+    {
+        if (!_authorization.Enabled)
+            return Task.FromResult(_currentUser.Role is "Admin" or "Technician");
+
+        return _currentUser.UserId is int userId
+            ? _permissions.HasPermissionAsync(userId, PermissionCodes.InventoryReadFinancial)
+            : Task.FromResult(false);
+    }
+
+    private async Task<List<KiemkeAssetRowDto>> BuildKiemkeAssetRowsAsync(
+        KiemkeAssetQueryParams query, bool includeFinancial)
     {
         IQueryable<Device> queryable = ScopedDevices()
             .Include(d => d.Organization)
@@ -76,27 +89,28 @@ public partial class ReportService
             queryable = queryable.Where(d => d.OrganizationId == query.OrganizationId);
 
         var procurement = NormalizeOptionalFilter(query.ProcurementSource);
-        if (!string.IsNullOrEmpty(procurement))
+        if (includeFinancial && !string.IsNullOrEmpty(procurement))
             queryable = queryable.Where(d => d.ProcurementSource == procurement);
 
-        if (query.ReceivedYear is > 1900)
+        if (includeFinancial && query.ReceivedYear is > 1900)
             queryable = queryable.Where(d => d.ReceivedDate != null && d.ReceivedDate.Value.Year == query.ReceivedYear);
 
-        queryable = ApplyLocationFilter(queryable, NormalizeOptionalFilter(query.LocationCode));
+        if (includeFinancial)
+            queryable = ApplyLocationFilter(queryable, NormalizeOptionalFilter(query.LocationCode));
 
         var devices = await queryable.OrderBy(d => d.Name).ToListAsync();
 
         IEnumerable<Device> filtered = devices;
-        if (query.ExcludeZeroAmount)
+        if (includeFinancial && query.ExcludeZeroAmount)
             filtered = filtered.Where(BaocaoHelper.HasAssetValue);
 
-        if (query.MinAmount is > 0)
+        if (includeFinancial && query.MinAmount is > 0)
             filtered = filtered.Where(d => FinancialParseHelper.ParseLegacyAmount(d.TotalAmount) >= query.MinAmount.Value);
 
-        if (query.MaxAmount.HasValue)
+        if (includeFinancial && query.MaxAmount.HasValue)
             filtered = filtered.Where(d => FinancialParseHelper.ParseLegacyAmount(d.TotalAmount) <= query.MaxAmount.Value);
 
-        return filtered.Select(MapKiemkeRow).ToList();
+        return filtered.Select(device => MapKiemkeRow(device, includeFinancial)).ToList();
     }
 
     private static string? NormalizeOptionalFilter(string? value)
@@ -107,9 +121,9 @@ public partial class ReportService
         return trimmed;
     }
 
-    private static KiemkeAssetRowDto MapKiemkeRow(Device device)
+    private static KiemkeAssetRowDto MapKiemkeRow(Device device, bool includeFinancial)
     {
-        var amount = FinancialParseHelper.ParseLegacyAmount(device.TotalAmount);
+        var amount = includeFinancial ? FinancialParseHelper.ParseLegacyAmount(device.TotalAmount) : (double?)null;
         return new KiemkeAssetRowDto
         {
             Id = device.Id,
@@ -121,11 +135,11 @@ public partial class ReportService
             Quantity = device.Quantity,
             Unit = device.Unit,
             OrganizationName = device.Organization?.Name,
-            LocationCode = device.LocationCode,
-            ProcurementSourceLabel = BaocaoHelper.ResolveProcurementLabel(device.ProcurementSource),
+            LocationCode = includeFinancial ? device.LocationCode : null,
+            ProcurementSourceLabel = includeFinancial ? BaocaoHelper.ResolveProcurementLabel(device.ProcurementSource) : null,
             TotalAmount = amount,
-            ReceivedDate = device.ReceivedDate,
-            DepreciationAmount = BaocaoHelper.CalculateDepreciation(amount, device.ReceivedDate),
+            ReceivedDate = includeFinancial ? device.ReceivedDate : null,
+            DepreciationAmount = amount is double value ? BaocaoHelper.CalculateDepreciation(value, device.ReceivedDate) : null,
             Note = device.Note
         };
     }

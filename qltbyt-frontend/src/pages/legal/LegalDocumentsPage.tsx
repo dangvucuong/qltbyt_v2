@@ -1,3 +1,5 @@
+import { hasPermission } from '@/utils/permissions';
+import { ProtectedFileLink } from '@/components/ProtectedFileLink';
 import {
   Alert,
   Button,
@@ -59,9 +61,12 @@ function permitExpiry(value?: string) {
 }
 
 export function LegalDocumentsPage() {
-  const role = useAuthStore((s) => s.user?.role);
-  const canMaintain = role === 'Admin' || role === 'Technician';
-  const isAdmin = role === 'Admin';
+  const user = useAuthStore((s) => s.user);
+  const staff = user?.role === 'Admin' || user?.role === 'Technician';
+  const canCreate = hasPermission(user, 'legal_documents.create', staff);
+  const canUpdate = hasPermission(user, 'legal_documents.update', staff);
+  const canAttach = hasPermission(user, 'legal_documents.attach', staff);
+  const isAdmin = hasPermission(user, 'legal_documents.delete', user?.role === 'Admin');
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<LegalDocumentItem | null>(null);
@@ -153,7 +158,7 @@ export function LegalDocumentsPage() {
         title="Hồ sơ pháp lý"
         subtitle="Tra cứu giấy tờ, hạn giấy phép và tệp của thiết bị"
         extra={
-          canMaintain ? (
+          canCreate ? (
             <Button
               type="primary"
               icon={<PlusOutlined />}
@@ -240,14 +245,14 @@ export function LegalDocumentsPage() {
               width: 80,
               render: (p) =>
                 p ? (
-                  <a href={fileUrl(p)} target="_blank" rel="noreferrer">
+                  <ProtectedFileLink href={fileUrl(p)}>
                     Mở tệp
-                  </a>
+                  </ProtectedFileLink>
                 ) : (
                   '—'
                 ),
             },
-            ...(canMaintain
+            ...(canUpdate || canAttach || isAdmin
               ? [
                   {
                     title: '',
@@ -256,17 +261,19 @@ export function LegalDocumentsPage() {
                     render: (_: unknown, r: LegalDocumentItem) => (
                       <Space>
                         <Upload
+                          disabled={!canAttach}
                           showUploadList={false}
                           beforeUpload={(file) => {
                             uploadMutation.mutate({ id: r.id, file });
                             return false;
                           }}
                         >
-                          <Button size="small" icon={<UploadOutlined />}>
+                          <Button disabled={!canAttach} size="small" icon={<UploadOutlined />}>
                             Tải tệp lên
                           </Button>
                         </Upload>
                         <Button
+                          disabled={!canUpdate}
                           size="small"
                           onClick={() => {
                             setEditing(r);

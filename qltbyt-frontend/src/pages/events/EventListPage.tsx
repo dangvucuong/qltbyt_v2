@@ -1,4 +1,5 @@
 import { Alert, Button, Card, Col, DatePicker, Form, Input, Row, Segmented, Select, Space, Table, message } from 'antd';
+import { hasPermission } from '@/utils/permissions';
 import {
   DownloadOutlined,
   TagsOutlined,
@@ -59,7 +60,7 @@ async function downloadFile(path: string, filename: string) {
 
 export function EventListPage() {
   const user = useAuthStore((s) => s.user);
-  const canResolve = user?.role === 'Admin' || user?.role === 'Technician';
+  const canResolve = hasPermission(user, 'device_events.update', user?.role === 'Admin' || user?.role === 'Technician');
   const [searchParams] = useSearchParams();
   const linkedCode = searchParams.get('deviceCode')?.trim() || undefined;
   const linkedId = Number(searchParams.get('deviceId'));

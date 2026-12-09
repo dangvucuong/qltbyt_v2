@@ -25,6 +25,7 @@ import type { BiddingPackageItem } from '@/types/phase3';
 import { PageHeader } from '@/components/PageHeader';
 import { LoadingCenter } from '@/components/LoadingCenter';
 import { apiUrl } from '@/utils/apiBase';
+import { ProtectedFileLink } from '@/components/ProtectedFileLink';
 import { toOrgSelectOptions } from '@/utils/organizationOptions';
 
 function maintenanceContractUrl(deviceId: number, fileName?: string) {
@@ -535,13 +536,11 @@ export function DeviceFormPage() {
               {deviceQuery.data?.legalDocumentRef ? (
                 <div>
                   <FileOutlined style={{ marginRight: 8, color: '#1D7ABF' }} />
-                  <a
+                  <ProtectedFileLink
                     href={maintenanceContractUrl(deviceId, deviceQuery.data.legalDocumentRef)}
-                    target="_blank"
-                    rel="noreferrer"
                   >
                     {deviceQuery.data.legalDocumentRef}
-                  </a>
+                  </ProtectedFileLink>
                 </div>
               ) : (
                 <span style={{ color: '#64748b' }}>Chưa có hợp đồng bảo trì — lưu thiết bị trước nếu mới tạo.</span>

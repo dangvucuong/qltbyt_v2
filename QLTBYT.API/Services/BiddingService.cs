@@ -20,10 +20,12 @@ public interface IBiddingService
 public class BiddingService : IBiddingService
 {
     private readonly AppDbContext _context;
+    private readonly ICurrentUserService _currentUser;
 
-    public BiddingService(AppDbContext context)
+    public BiddingService(AppDbContext context, ICurrentUserService currentUser)
     {
         _context = context;
+        _currentUser = currentUser;
     }
 
     public async Task<List<BiddingPackageDto>> GetAllAsync()
@@ -99,7 +101,7 @@ public class BiddingService : IBiddingService
     {
         var pkg = await _context.BiddingPackages.AsNoTracking().FirstOrDefaultAsync(b => b.Id == packageId);
         if (pkg?.PackageCode is null) return new List<DeviceListDto>();
-        return await _context.Devices.AsNoTracking()
+        return await ScopedDevices()
             .Where(d => d.BiddingPackageCode == pkg.PackageCode)
             .Select(d => new DeviceListDto
             {
@@ -127,7 +129,16 @@ public class BiddingService : IBiddingService
     private async Task<int> CountDevicesAsync(string? packageCode)
     {
         if (string.IsNullOrWhiteSpace(packageCode)) return 0;
-        return await _context.Devices.CountAsync(d => d.BiddingPackageCode == packageCode);
+        return await ScopedDevices().CountAsync(d => d.BiddingPackageCode == packageCode);
+    }
+
+    private IQueryable<Device> ScopedDevices()
+    {
+        var query = _context.Devices.AsNoTracking();
+        if (!_currentUser.MustFilterByOrganization) return query;
+
+        var allowed = _currentUser.OrganizationIds;
+        return query.Where(d => d.OrganizationId.HasValue && allowed.Contains(d.OrganizationId.Value));
     }
 
     private static BiddingPackageDto Map(BiddingPackage b) => new()

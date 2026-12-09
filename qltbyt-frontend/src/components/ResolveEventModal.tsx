@@ -6,6 +6,7 @@ import { userMessage } from '@/utils/userMessage';
 import type { ApiResponse } from '@/types/api';
 import type { EventListItem } from '@/types/events';
 import { apiUrl } from '@/utils/apiBase';
+import { ProtectedFileLink } from '@/components/ProtectedFileLink';
 
 type FileItem = {
   id: number;
@@ -136,9 +137,9 @@ export function ResolveEventModal({ open, event, loading, onClose, onSubmit }: P
         renderItem={(item) => (
           <List.Item
             actions={[
-              <a key="open" href={fileUrl(item.path)} target="_blank" rel="noreferrer">
+              <ProtectedFileLink key="open" href={fileUrl(item.path)}>
                 Mở
-              </a>,
+              </ProtectedFileLink>,
             ]}
           >
             <List.Item.Meta

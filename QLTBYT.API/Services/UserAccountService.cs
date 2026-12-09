@@ -37,6 +37,7 @@ public class UserAccountService : IUserAccountService
     {
         return await _context.UserAccounts
             .AsNoTracking()
+            .Include(u => u.AssignedRole)
             .OrderBy(u => u.Username)
             .Select(u => Map(u))
             .ToListAsync();
@@ -44,7 +45,8 @@ public class UserAccountService : IUserAccountService
 
     public async Task<UserListDto?> GetUserAsync(int id)
     {
-        var u = await _context.UserAccounts.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
+        var u = await _context.UserAccounts.AsNoTracking().Include(x => x.AssignedRole)
+            .FirstOrDefaultAsync(x => x.Id == id);
         return u is null ? null : Map(u);
     }
 
@@ -77,6 +79,8 @@ public class UserAccountService : IUserAccountService
         if (password.Length < MinPasswordLength)
             throw new InvalidOperationException($"Mật khẩu phải có ít nhất {MinPasswordLength} ký tự.");
 
+        await using var transaction = await LockAccountAdministrationAsync();
+        var assignedRole = await FindActiveRoleAsync(request.RoleId);
         var exists = await _context.UserAccounts.AnyAsync(u => u.Username == username);
         if (exists)
             throw new InvalidOperationException("Tên đăng nhập đã tồn tại.");
@@ -90,6 +94,8 @@ public class UserAccountService : IUserAccountService
             Phone = request.Phone?.Trim(),
             Email = request.Email?.Trim(),
             AccountType = request.AccountType,
+            RoleId = request.RoleId,
+            AssignedRole = assignedRole,
             OrganizationIds = OrganizationScopeHelper.NormalizeOrganizationIds(request.OrganizationIds),
             SigningUserId = signing?.UserId,
             SigningSerialNumber = signing?.SerialNumber,
@@ -97,13 +103,22 @@ public class UserAccountService : IUserAccountService
         };
         _context.UserAccounts.Add(entity);
         await SaveUserChangesAsync();
+        if (entity.RoleId.HasValue)
+        {
+            RoleAdministrationGuard.Audit(_context, _currentUser.UserId,
+                $"Tài khoản ID={entity.Id}: vai trò [trống] → [{entity.RoleId}].");
+            await SaveUserChangesAsync();
+        }
+        await transaction.CommitAsync();
         await _audit.WriteAsync(_currentUser.UserId, $"Tạo tài khoản {entity.Username}");
         return Map(entity);
     }
 
     public async Task<UserListDto?> UpdateUserAsync(int id, UpdateUserRequest request)
     {
-        var entity = await _context.UserAccounts.FirstOrDefaultAsync(u => u.Id == id);
+        await using var transaction = await LockAccountAdministrationAsync();
+        var entity = await _context.UserAccounts.Include(u => u.AssignedRole)
+            .FirstOrDefaultAsync(u => u.Id == id);
         if (entity is null)
             return null;
 
@@ -139,7 +154,18 @@ public class UserAccountService : IUserAccountService
             entity.RegId = null;
         }
 
+        if (request.RoleId.HasValue && entity.RoleId != request.RoleId)
+        {
+            var assignedRole = await FindActiveRoleAsync(request.RoleId);
+            await RoleAdministrationGuard.EnsureCanRemoveAdminAsync(_context, id);
+            RoleAdministrationGuard.Audit(_context, _currentUser.UserId,
+                $"Tài khoản ID={id}: vai trò [{entity.RoleId}] → [{request.RoleId}].");
+            entity.RoleId = request.RoleId;
+            entity.AssignedRole = assignedRole;
+        }
+
         await SaveUserChangesAsync();
+        await transaction.CommitAsync();
         await _audit.WriteAsync(_currentUser.UserId, $"Cập nhật tài khoản ID={id}");
         return Map(entity);
     }
@@ -149,14 +175,40 @@ public class UserAccountService : IUserAccountService
         if (_currentUser.UserId == id)
             throw new InvalidOperationException("Không thể xóa tài khoản đang đăng nhập.");
 
+        await using var transaction = await LockAccountAdministrationAsync();
         var entity = await _context.UserAccounts.FirstOrDefaultAsync(u => u.Id == id);
         if (entity is null)
             return false;
 
+        await RoleAdministrationGuard.EnsureCanRemoveAdminAsync(_context, id);
         _context.UserAccounts.Remove(entity);
         await SaveUserChangesAsync();
+        await transaction.CommitAsync();
         await _audit.WriteAsync(_currentUser.UserId, $"Xóa tài khoản ID={id}");
         return true;
+    }
+
+    private async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockAccountAdministrationAsync()
+    {
+        var transaction = await RoleAdministrationGuard.LockAsync(_context);
+        try
+        {
+            if (!await RoleAdministrationGuard.IsSystemAdminAsync(_context, _currentUser.UserId))
+                throw new UnauthorizedAccessException("Chỉ quản trị hệ thống được quản trị tài khoản.");
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
+    }
+
+    private async Task<Role?> FindActiveRoleAsync(int? roleId)
+    {
+        if (!roleId.HasValue) return null;
+        return await _context.Roles.FirstOrDefaultAsync(r => r.Id == roleId.Value && r.IsActive)
+            ?? throw new InvalidOperationException("Vai trò không tồn tại hoặc đã bị vô hiệu hóa.");
     }
 
     private async Task SaveUserChangesAsync()
@@ -212,6 +264,8 @@ public class UserAccountService : IUserAccountService
 
     private static UserListDto Map(UserAccount u) => new()
     {
+        RoleId = u.RoleId,
+        RoleName = u.AssignedRole?.Name,
         Id = u.Id,
         Username = u.Username,
         FullName = u.FullName,

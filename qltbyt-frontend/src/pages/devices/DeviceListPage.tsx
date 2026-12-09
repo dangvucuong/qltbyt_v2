@@ -19,7 +19,7 @@ import { StatusTag } from '@/components/StatusTag';
 import { useAuthStore } from '@/store/authStore';
 import { toOrgSelectOptions } from '@/utils/organizationOptions';
 import { userMessage } from '@/utils/userMessage';
-import { canAccessBidding } from '@/utils/permissions';
+import { hasPermission, canAccessBidding } from '@/utils/permissions';
 import { ExcelImportReportModal, type ExcelImportReport } from '@/components/ExcelImportReportModal';
 
 export function DeviceListPage() {
@@ -29,7 +29,8 @@ export function DeviceListPage() {
   const user = useAuthStore((s) => s.user);
   const role = user?.role;
   const canBrowseBidding = canAccessBidding(user);
-  const canImport = role === 'Admin' || role === 'Technician';
+  const canImport = hasPermission(user, 'devices.import', role === 'Admin' || role === 'Technician');
+  const canCreate = hasPermission(user, 'devices.create', role === 'Admin' || role === 'Technician');
   const page = Number(params.get('page') || 1);
   const pageSizeRaw = Number(params.get('pageSize') || 20);
   const pageSize = [10, 20, 50, 100].includes(pageSizeRaw) ? pageSizeRaw : 20;
@@ -182,7 +183,7 @@ export function DeviceListPage() {
                 </Button>
               </Upload>
             )}
-            {canImport && <Link to="/devices/new" state={listState}>
+            {canCreate && <Link to="/devices/new" state={listState}>
               <Button type="primary" icon={<PlusOutlined />} size="middle">
                 Thêm thiết bị
               </Button>
@@ -374,9 +375,8 @@ export function DeviceListPage() {
             {
               title: 'Thao tác',
               width: 100,
-              render: (_, row) => (
-                <Link to={`/devices/${row.id}/edit`} state={listState}>Chỉnh sửa</Link>
-              ),
+              render: (_, row) => hasPermission(user, 'devices.update', true)
+                ? <Link to={`/devices/${row.id}/edit`} state={listState}>Chỉnh sửa</Link> : null,
             },
           ]}
         />

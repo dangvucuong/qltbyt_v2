@@ -1,4 +1,5 @@
 import { Button, Card, DatePicker, Form, InputNumber, Select, Table, message } from 'antd';
+import { hasPermission } from '@/utils/permissions';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { useMemo, useState } from 'react';
@@ -34,8 +35,8 @@ function deviceLabel(d: DeviceListItem) {
 
 export function UsageLogsPage() {
   const queryClient = useQueryClient();
-  const role = useAuthStore((s) => s.user?.role);
-  const canEdit = role === 'Admin' || role === 'Technician';
+  const user = useAuthStore((s) => s.user);
+  const canEdit = hasPermission(user, 'usage_logs.create', user?.role === 'Admin' || user?.role === 'Technician');
   const [filterForm] = Form.useForm();
   const [createForm] = Form.useForm();
   const deviceCode = Form.useWatch('deviceCode', filterForm);

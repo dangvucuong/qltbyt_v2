@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using QLTBYT.API.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.UsageLog;
@@ -8,7 +9,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/usage-logs")]
-[Authorize(Policy = "AllUsers")]
+[ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
 public class UsageLogsController : ControllerBase
 {
     private readonly IUsageLogService _usageLogService;
@@ -19,6 +20,7 @@ public class UsageLogsController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.UsageLogsRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<UsageLogDto>>>> GetLogs([FromQuery] UsageLogQueryParams query)
     {
         var list = await _usageLogService.GetLogsAsync(query);
@@ -26,7 +28,7 @@ public class UsageLogsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = "TechnicianAndAbove")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.UsageLogsCreate)]
     public async Task<ActionResult<ApiResponse<UsageLogDto>>> Create([FromBody] CreateUsageLogRequest request)
     {
         try

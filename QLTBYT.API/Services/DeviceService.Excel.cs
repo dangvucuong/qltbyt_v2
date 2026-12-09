@@ -140,11 +140,11 @@ public partial class DeviceService
                 StatusId = Reference("Trạng thái", statusChoices) ?? 0,
                 OrganizationId = Reference("Khoa/phòng sử dụng", allowedOrganizations) ?? 0,
             };
+            if (_currentUser.MustFilterByOrganization && request.OrganizationId == 0)
+                Issue("Khoa/phòng sử dụng", "Tài khoản chưa được phân quyền cho khoa/phòng sử dụng.",
+                    "Nhờ quản trị viên cấp quyền cho khoa/phòng trước khi nhập.");
             if (legacy)
             {
-                if (_currentUser.MustFilterByOrganization && request.OrganizationId == 0)
-                    Issue("Khoa/phòng sử dụng", "Tài khoản chưa được phân quyền cho khoa/phòng sử dụng.",
-                        "Nhờ quản trị viên cấp quyền cho khoa/phòng trước khi nhập.");
                 if (issues.Count > 0) continue;
                 var legacyDevice = _mapper.Map<Device>(request);
                 legacyDevice.TypeId = request.TypeId == 0 ? null : request.TypeId;

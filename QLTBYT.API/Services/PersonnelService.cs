@@ -49,7 +49,7 @@ public class PersonnelService : IPersonnelService
         var p = await _context.PersonnelRecords.AsNoTracking().FirstOrDefaultAsync(x => x.Id == id);
         if (p is null)
             return null;
-        if (!IsAllowed(p))
+        if (!IsAllowed(p.OrganizationId))
             return null;
         var orgName = p.OrganizationId.HasValue
             ? await _context.Organizations.Where(o => o.Id == p.OrganizationId.Value).Select(o => o.Name).FirstOrDefaultAsync()
@@ -72,7 +72,7 @@ public class PersonnelService : IPersonnelService
             PersonnelTypeId = request.PersonnelTypeId,
             UserAccountId = request.UserAccountId
         };
-        if (!IsAllowed(entity))
+        if (!IsAllowed(entity.OrganizationId))
             throw new InvalidOperationException("Không có quyền với đơn vị này.");
 
         _context.PersonnelRecords.Add(entity);
@@ -84,7 +84,7 @@ public class PersonnelService : IPersonnelService
     public async Task<PersonnelDto?> UpdateAsync(int id, UpdatePersonnelRequest request)
     {
         var entity = await _context.PersonnelRecords.FirstOrDefaultAsync(p => p.Id == id);
-        if (entity is null || !IsAllowed(entity))
+        if (entity is null || !IsAllowed(entity.OrganizationId) || !IsAllowed(request.OrganizationId))
             return null;
 
         if (request.FullName is not null)
@@ -110,7 +110,7 @@ public class PersonnelService : IPersonnelService
     public async Task<bool> DeleteAsync(int id)
     {
         var entity = await _context.PersonnelRecords.FirstOrDefaultAsync(p => p.Id == id);
-        if (entity is null || !IsAllowed(entity))
+        if (entity is null || !IsAllowed(entity.OrganizationId))
             return false;
         _context.PersonnelRecords.Remove(entity);
         await _context.SaveChangesAsync();
@@ -118,14 +118,9 @@ public class PersonnelService : IPersonnelService
         return true;
     }
 
-    private bool IsAllowed(Personnel p)
-    {
-        if (!_currentUser.MustFilterByOrganization)
-            return true;
-        if (p.OrganizationId is null)
-            return false;
-        return _currentUser.OrganizationIds.Contains(p.OrganizationId.Value);
-    }
+    private bool IsAllowed(int? organizationId) =>
+        !_currentUser.MustFilterByOrganization ||
+        (organizationId.HasValue && _currentUser.OrganizationIds.Contains(organizationId.Value));
 
     private static PersonnelDto Map(Personnel p, Dictionary<int, string?> orgNames) => new()
     {

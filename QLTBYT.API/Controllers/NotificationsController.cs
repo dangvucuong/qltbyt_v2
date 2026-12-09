@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Notification;
 using QLTBYT.API.Services;
@@ -8,7 +9,6 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/notifications")]
-[Authorize(Policy = "AllUsers")]
 public class NotificationsController : ControllerBase
 {
     private readonly INotificationService _notificationService;
@@ -19,6 +19,7 @@ public class NotificationsController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.NotificationsRead)]
     public async Task<ActionResult<ApiResponse<IReadOnlyList<NotificationDto>>>> GetNotifications()
     {
         var list = await _notificationService.GetForCurrentUserAsync();
@@ -26,6 +27,7 @@ public class NotificationsController : ControllerBase
     }
 
     [HttpPut("{id:int}/read")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.NotificationsMarkRead)]
     public async Task<ActionResult<ApiResponse<object>>> MarkRead(int id)
     {
         await _notificationService.MarkReadAsync(id);
@@ -33,6 +35,7 @@ public class NotificationsController : ControllerBase
     }
 
     [HttpPut("read-all")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.NotificationsMarkRead)]
     public async Task<ActionResult<ApiResponse<object>>> MarkAllRead()
     {
         await _notificationService.MarkAllReadAsync();

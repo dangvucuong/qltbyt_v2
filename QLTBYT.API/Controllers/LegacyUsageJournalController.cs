@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 
 namespace QLTBYT.API.Controllers;
@@ -9,10 +10,10 @@ namespace QLTBYT.API.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/legacy/nhatky-thietbi")]
-[Authorize(Policy = "AllUsers")]
 public class LegacyUsageJournalController : ControllerBase
 {
     [HttpGet]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.UsageLogsRead)]
     public ActionResult<ApiResponse<object>> GetDeprecatedInfo()
     {
         return Ok(ApiResponse<object>.CreateSuccess(new
@@ -30,6 +31,7 @@ public class LegacyUsageJournalController : ControllerBase
     }
 
     [HttpPost("capture")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.LegacyUsageCapture)]
     public ActionResult<ApiResponse<object>> CaptureDeprecated()
     {
         return BadRequest(ApiResponse<object>.CreateFail(
@@ -37,6 +39,7 @@ public class LegacyUsageJournalController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.LegacyUsageCreate)]
     public ActionResult<ApiResponse<object>> InsertDeprecated()
     {
         return BadRequest(ApiResponse<object>.CreateFail(

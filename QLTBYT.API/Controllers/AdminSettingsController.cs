@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Master;
 using QLTBYT.API.Services;
@@ -8,7 +9,6 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/admin/master")]
-[Authorize(Policy = "AdminOnly")]
 public class AdminSettingsController : ControllerBase
 {
     private readonly IAdminMasterDataService _adminMaster;
@@ -20,6 +20,7 @@ public class AdminSettingsController : ControllerBase
 
     // --- Loại thiết bị ---
     [HttpPost("device-types")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataCreate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> CreateType([FromBody] MasterNameRequest request)
     {
         try
@@ -34,6 +35,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpPut("device-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataUpdate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> UpdateType(int id, [FromBody] MasterNameRequest request)
     {
         try
@@ -50,6 +52,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpDelete("device-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataDelete)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteType(int id)
     {
         try
@@ -66,6 +69,7 @@ public class AdminSettingsController : ControllerBase
 
     // --- Trạng thái thiết bị ---
     [HttpPost("device-statuses")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataCreate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> CreateStatus([FromBody] MasterNameRequest request)
     {
         try
@@ -80,6 +84,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpPut("device-statuses/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataUpdate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> UpdateStatus(int id, [FromBody] MasterNameRequest request)
     {
         try
@@ -96,6 +101,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpDelete("device-statuses/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataDelete)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteStatus(int id)
     {
         try
@@ -112,6 +118,7 @@ public class AdminSettingsController : ControllerBase
 
     // --- Loại đơn vị ---
     [HttpPost("org-types")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataCreate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> CreateOrgType([FromBody] MasterNameRequest request)
     {
         try
@@ -126,6 +133,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpPut("org-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataUpdate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> UpdateOrgType(int id, [FromBody] MasterNameRequest request)
     {
         try
@@ -142,6 +150,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpDelete("org-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataDelete)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteOrgType(int id)
     {
         try
@@ -158,6 +167,7 @@ public class AdminSettingsController : ControllerBase
 
     // --- Nước sản xuất ---
     [HttpPost("countries")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataCreate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> CreateCountry([FromBody] MasterNameRequest request)
     {
         try
@@ -172,6 +182,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpPut("countries/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataUpdate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> UpdateCountry(int id, [FromBody] MasterNameRequest request)
     {
         try
@@ -188,6 +199,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpDelete("countries/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataDelete)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteCountry(int id)
     {
         try
@@ -204,6 +216,7 @@ public class AdminSettingsController : ControllerBase
 
     // --- Loại nhiệm vụ ---
     [HttpPost("task-types")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataCreate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> CreateTaskType([FromBody] MasterNameRequest request)
     {
         try
@@ -218,6 +231,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpPut("task-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataUpdate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> UpdateTaskType(int id, [FromBody] MasterNameRequest request)
     {
         try
@@ -234,6 +248,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpDelete("task-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataDelete)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteTaskType(int id)
     {
         try
@@ -250,6 +265,7 @@ public class AdminSettingsController : ControllerBase
 
     // --- Từ khóa sự cố ---
     [HttpPost("event-keywords")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataCreate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> CreateEventKeyword([FromBody] MasterNameRequest request)
     {
         try
@@ -264,6 +280,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpPut("event-keywords/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataUpdate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> UpdateEventKeyword(int id, [FromBody] MasterNameRequest request)
     {
         try
@@ -280,6 +297,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpDelete("event-keywords/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataDelete)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteEventKeyword(int id)
     {
         try
@@ -296,6 +314,7 @@ public class AdminSettingsController : ControllerBase
 
     // --- Loại nhân sự ---
     [HttpPost("personnel-types")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataCreate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> CreatePersonnelType([FromBody] MasterNameRequest request)
     {
         try
@@ -310,6 +329,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpPut("personnel-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataUpdate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> UpdatePersonnelType(int id, [FromBody] MasterNameRequest request)
     {
         try
@@ -326,6 +346,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpDelete("personnel-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataDelete)]
     public async Task<ActionResult<ApiResponse<object>>> DeletePersonnelType(int id)
     {
         try
@@ -342,6 +363,7 @@ public class AdminSettingsController : ControllerBase
 
     // --- Loại hồ sơ ---
     [HttpPost("document-types")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataCreate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> CreateDocumentType([FromBody] MasterNameRequest request)
     {
         try
@@ -356,6 +378,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpPut("document-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataUpdate)]
     public async Task<ActionResult<ApiResponse<MasterItemDto>>> UpdateDocumentType(int id, [FromBody] MasterNameRequest request)
     {
         try
@@ -372,6 +395,7 @@ public class AdminSettingsController : ControllerBase
     }
 
     [HttpDelete("document-types/{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.MasterDataDelete)]
     public async Task<ActionResult<ApiResponse<object>>> DeleteDocumentType(int id)
     {
         try

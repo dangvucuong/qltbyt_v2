@@ -15,6 +15,10 @@ public partial class DeviceService
         if (device is null || !IsDeviceAllowed(device))
             return null;
 
+        if (!IsOrganizationAllowed(request.ToOrganizationId) ||
+            (request.HandoverOrganizationId.HasValue && !IsOrganizationAllowed(request.HandoverOrganizationId)))
+            return null;
+
         var fromOrg = device.OrganizationId;
         device.OrganizationId = request.ToOrganizationId;
         if (request.HandoverOrganizationId.HasValue)
@@ -109,7 +113,7 @@ public partial class DeviceService
 
     public async Task<List<DeviceSupplyDto>> GetSuppliesAsync(int deviceId)
     {
-        if (!await _context.Devices.AnyAsync(d => d.Id == deviceId))
+        if (!await ApplyOrganizationScope(_context.Devices).AnyAsync(d => d.Id == deviceId))
             return new List<DeviceSupplyDto>();
         return await _context.DeviceSupplies.AsNoTracking()
             .Where(s => s.DeviceId == deviceId)
@@ -147,8 +151,48 @@ public partial class DeviceService
         };
     }
 
+    internal static readonly string[] SupplyExcelHeaders = { "Tên vật tư", "Đơn vị", "Số lượng" };
+
+    public async Task<int> ImportSuppliesExcelAsync(int deviceId, Stream stream)
+    {
+        await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var device = await _context.Devices.FindAsync(deviceId);
+        if (device is null || !IsDeviceAllowed(device))
+            throw new InvalidOperationException("Không tìm thấy thiết bị.");
+
+        var existingNames = await _context.DeviceSupplies.Where(s => s.DeviceId == deviceId)
+            .Select(s => s.Name).ToListAsync();
+        var items = CatalogExcel.Read(stream, SupplyExcelHeaders, existingNames, row =>
+        {
+            var quantityText = row.Values[2].Trim();
+            int? quantity = null;
+            if (quantityText.Length > 0)
+            {
+                if (int.TryParse(quantityText, out var parsed) && parsed >= 0)
+                    quantity = parsed;
+                else
+                    row.Issues.Add(new(SupplyExcelHeaders[2], "Số lượng không hợp lệ.",
+                        "Nhập số nguyên không âm, không dùng dấu phân cách hàng nghìn, hoặc để trống."));
+            }
+            return new DeviceSupply
+            {
+                DeviceId = deviceId,
+                Name = CatalogExcel.Text(row, 1, SupplyExcelHeaders[0], 500, required: true),
+                Unit = CatalogExcel.Text(row, 2, SupplyExcelHeaders[1], 100),
+                Quantity = quantity
+            };
+        });
+        _context.DeviceSupplies.AddRange(items);
+        await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
+        return items.Count;
+    }
+
     public async Task<bool> DeleteSupplyAsync(int deviceId, int supplyId)
     {
+        if (!await ApplyOrganizationScope(_context.Devices).AnyAsync(d => d.Id == deviceId))
+            return false;
+
         var entity = await _context.DeviceSupplies.FirstOrDefaultAsync(s => s.Id == supplyId && s.DeviceId == deviceId);
         if (entity is null) return false;
         _context.DeviceSupplies.Remove(entity);
@@ -156,10 +200,9 @@ public partial class DeviceService
         return true;
     }
 
-    private bool IsDeviceAllowed(Device device)
-    {
-        if (!_currentUser.MustFilterByOrganization) return true;
-        return device.OrganizationId != null &&
-               _currentUser.OrganizationIds.Contains(device.OrganizationId.Value);
-    }
+    private bool IsDeviceAllowed(Device device) => IsOrganizationAllowed(device.OrganizationId);
+
+    private bool IsOrganizationAllowed(int? organizationId) =>
+        !_currentUser.MustFilterByOrganization ||
+        (organizationId.HasValue && _currentUser.OrganizationIds.Contains(organizationId.Value));
 }

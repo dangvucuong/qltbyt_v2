@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.Organization;
 using QLTBYT.API.Services;
@@ -8,7 +9,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/organizations")]
-[Authorize(Policy = "AllUsers")]
+[ServiceFilter(typeof(DeviceOrganizationScopeFilter))]
 public class OrganizationsController : ControllerBase
 {
     private readonly IOrganizationService _organizationService;
@@ -19,6 +20,7 @@ public class OrganizationsController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.OrganizationsRead)]
     public async Task<IActionResult> GetOrganizations()
     {
         var list = await _organizationService.GetOrganizationsAsync();
@@ -26,6 +28,7 @@ public class OrganizationsController : ControllerBase
     }
 
     [HttpGet("{id:int}")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.OrganizationsRead)]
     public async Task<IActionResult> GetOrganization(int id)
     {
         var item = await _organizationService.GetOrganizationAsync(id);
@@ -35,7 +38,7 @@ public class OrganizationsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.OrganizationsCreate)]
     public async Task<IActionResult> CreateOrganization([FromBody] CreateOrganizationRequest request)
     {
         try
@@ -50,7 +53,7 @@ public class OrganizationsController : ControllerBase
     }
 
     [HttpPost("import")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.OrganizationsImport)]
     [RequestSizeLimit(5 * 1024 * 1024)]
     public async Task<IActionResult> ImportExcel([FromForm] IFormFile? file)
     {
@@ -75,7 +78,7 @@ public class OrganizationsController : ControllerBase
     }
 
     [HttpPut("{id:int}")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.OrganizationsUpdate)]
     public async Task<IActionResult> UpdateOrganization(int id, [FromBody] UpdateOrganizationRequest request)
     {
         var item = await _organizationService.UpdateOrganizationAsync(id, request);
@@ -85,7 +88,7 @@ public class OrganizationsController : ControllerBase
     }
 
     [HttpDelete("{id:int}")]
-    [Authorize(Policy = "AdminOnly")]
+    [Authorize(Policy = DeviceAuthorization.PolicyPrefix + PermissionCodes.OrganizationsDelete)]
     public async Task<IActionResult> DeleteOrganization(int id)
     {
         try

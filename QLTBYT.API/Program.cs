@@ -1,10 +1,12 @@
 using System.Text;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 using QLTBYT.API.Configuration;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Data;
 using QLTBYT.API.Helpers;
 using QLTBYT.API.Infrastructure;
@@ -39,7 +41,14 @@ builder.Services.AddFluentValidationClientsideAdapters();
 builder.Services.AddValidatorsFromAssemblyContaining<QLTBYT.API.Validators.CreateDeviceRequestValidator>();
 
 builder.Services.AddHttpContextAccessor();
-builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
+builder.Services.AddScoped<CurrentUserService>();
+builder.Services.AddScoped<ICurrentUserService>(services => services.GetRequiredService<CurrentUserService>());
+var deviceAuthorization = new DeviceAuthorization(
+    builder.Configuration.GetValue<bool>("Authorization:DevicePermissionsEnabled"));
+builder.Services.AddSingleton(deviceAuthorization);
+builder.Services.AddScoped<DeviceOrganizationScopeFilter>();
+builder.Services.AddScoped<IPermissionService, PermissionService>();
+builder.Services.AddScoped<IAuthorizationHandler, PermissionHandler>();
 
 builder.Services.AddScoped<IMasterDataService, MasterDataService>();
 builder.Services.AddScoped<IOrganizationService, OrganizationService>();
@@ -101,6 +110,12 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization(options =>
 {
+    foreach (var code in PermissionCodes.All)
+    {
+        options.AddPolicy(PermissionRequirement.PolicyPrefix + code, policy =>
+            policy.RequireAuthenticatedUser().AddRequirements(new PermissionRequirement(code)));
+    }
+
     options.AddPolicy("AdminOnly", p => p.RequireRole("Admin"));
     options.AddPolicy("TechnicianAndAbove", p => p.RequireRole("Admin", "Technician"));
     options.AddPolicy("AllUsers", p => p.RequireRole("Admin", "Technician", "User"));
@@ -131,6 +146,7 @@ builder.Services.AddAuthorization(options =>
         var loai = ctx.User.FindFirst("LoaiTK")?.Value;
         return loai is "0" or "3";
     }));
+    deviceAuthorization.Register(options);
 });
 
 builder.Services.AddControllers()
@@ -226,6 +242,8 @@ if (app.Environment.IsProduction())
 }
 app.UseAuthentication();
 app.UseAuthorization();
+if (deviceAuthorization.Enabled)
+    app.UseMiddleware<ProtectedFilesMiddleware>();
 
 var fileRoot = Path.Combine(app.Environment.ContentRootPath, "FILELUU");
 Directory.CreateDirectory(fileRoot);

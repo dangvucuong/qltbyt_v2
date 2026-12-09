@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using QLTBYT.API.Authorization;
 using QLTBYT.API.Models.Common;
 using QLTBYT.API.Models.DTOs.User;
 using QLTBYT.API.Services;
@@ -8,7 +9,7 @@ namespace QLTBYT.API.Controllers;
 
 [ApiController]
 [Route("api/users")]
-[Authorize(Policy = "AdminOnly")]
+[Authorize(Policy = PermissionRequirement.PolicyPrefix + PermissionCodes.UsersAssignRole)]
 public class UsersController : ControllerBase
 {
     private readonly IUserAccountService _userService;
@@ -46,6 +47,10 @@ public class UsersController : ControllerBase
         {
             return BadRequest(ApiResponse<UserListDto>.CreateFail(ex.Message));
         }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
     }
 
     [HttpPut("{id:int}")]
@@ -64,6 +69,10 @@ public class UsersController : ControllerBase
         {
             return BadRequest(ApiResponse<UserListDto>.CreateFail(ex.Message));
         }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
+        }
     }
 
     [HttpDelete("{id:int}")]
@@ -80,6 +89,10 @@ public class UsersController : ControllerBase
         catch (InvalidOperationException ex)
         {
             return BadRequest(ApiResponse<object>.CreateFail(ex.Message));
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Forbid();
         }
     }
 }

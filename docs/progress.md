@@ -7,6 +7,7 @@
 - Trang đăng nhập React đã đọc trạng thái giấy phép. Còn nghiệm thu bản frontend mới qua HTTPS trên demo.
 
 ## Next
+0. Nghiệm thu phát hành trên bản sao dữ liệu thực, gồm IIS và CA2 RS — `docs/NGHIEP_VU_PHAN_QUYEN.md`.
 1. Bật SMTP khi có tài khoản gửi thư — email sự cố đã soạn, hiện `Enabled: false`
 2. Deploy: `VITE_API_BASE_URL` để trống, build lại frontend, CORS `https://demo-quanlytbyt.sungroup.com.vn`, IIS chuyển `/api`, `/files`, `/captures`, `/hdbaotri` vào API `127.0.0.1:8016`
 3. Đăng nhập AD khi làm sau — `docs/PHUONG_AN_AD.md`
@@ -19,6 +20,7 @@
 6. Nghiệm thu ký số phiếu PSC, BCKT và PNT trên CA2 RS với tài khoản thử. Duyệt PIN trên app CA2 RS, mở PDF đã lưu để kiểm tra chữ ký và TSA.
 
 ## Decisions
+- Quản trị hệ thống có toàn quyền chức năng và gán một vai trò cho mỗi tài khoản — `docs/PHUONG_AN_PHAN_QUYEN_VAI_TRO.md`.
 - Nhập Excel thiết bị: đối chiếu khoa/phòng theo tên duy nhất hoặc ID. Mã trùng hoặc dòng sai chặn cả lô, hiển thị dòng lỗi và cách sửa.
 - Nhập Excel khoa/phòng và vật tư: rà cả tệp, báo lỗi theo dòng. Tên khoa/phòng hoặc mã vật tư trùng chặn cả lô.
 - Hướng dẫn dùng viết cho bác sĩ và nhân viên, bám menu và quyền thật
@@ -52,31 +54,22 @@
 - Database local `db_QLTBYT` còn 22 thiết bị: 20 máy giữ lại và 2 máy QA. API đang chạy cần khởi động lại mới có bản kiểm kê mới
 
 ## Done (recent)
-- 2026-12-09 Đồng bộ tên ba khoa trong CSDL dev theo `docs/Demo PMQLTBYT.xlsx`.
-- 2026-12-09 Dọn dữ liệu thiết bị cũ và các liên kết trên CSDL dev, đối soát lô `docs/Demo PMQLTBYT.xlsx` sau khi xóa.
-- 2026-12-09 Nhập `docs/Demo PMQLTBYT.xlsx` vào CSDL dev và đối chiếu danh mục khoa/phòng. Áp dụng `scripts/patch_device_acceptance_and_use_year.sql`.
-- 2026-12-04 Thêm chức năng tự lưu User ID CA2 RS và serial chứng thư tại trang Tài khoản cá nhân.
-- 2026-12-04 Thêm `docs/HUONG_DAN_KY_SO.pdf` và cập nhật chương ký số trong `docs/HUONG_DAN_SU_DUNG_TOAN_HE_THONG.pdf`.
-- 2026-12-04 Quản trị tài khoản lưu User ID CA2 RS và serial chứng thư. Phiên ký dùng thông tin của tài khoản đăng nhập. Đã áp dụng `scripts/patch_user_signing_profile.sql` trên dev và chuyển cấu hình thử vào tài khoản admin local.
-- 2026-12-04 Hiển thị tên file trong Tài liệu thiết bị và nối nút Ký số PDF với luồng khoanh vùng, duyệt PIN CA2 RS và lưu bản ký mới. Người dùng xác nhận mở được PDF từ tab Tài liệu sau khi cập nhật backend.
-- 2026-12-04 Nhúng font Unicode cho chữ ký PDF. Lần tra cứu kết quả đầu sau 1,5 giây, các lần sau đợi 3 giây kể từ khi nhận phản hồi.
-- 2026-12-04 Người dùng xác nhận ký CA2 RS thành công. Thêm loading khi chờ và tự hiển thị PDF đã ký trong trang xem phiếu.
-- 2026-12-04 Sửa gọi CA2 RS bằng JSON có Content-Length và hiển thị lỗi ký theo từng bước. Đã đối chiếu get_certificate trả HTTP 200 với Content-Length.
-- 2026-12-04 Bỏ tự chạy tác vụ tạo tài khoản và dữ liệu mẫu khi khởi động API dev.
-- 2026-12-04 Nối xem phiếu, khoanh vùng, gọi ký CA2 RS và lưu PDF có TSA. Kiểm thử API giả lập và xác minh PDF với chứng thư thử. Phiên phase test lưu trong bộ nhớ, cấu hình tài khoản ký thử chỉ đặt ở dev.
-- Hoàn tất bước 4 cho email nhắc kiểm định. Worker độc lập đã chạy qua SQL QA và SMTP giả lập, xác nhận phạm vi người nhận và không gửi lặp khi chạy lại. Thêm nút Sửa thiết bị trên trang chi tiết.
-- Hoàn tất bước 3 cho email nhắc kiểm định. Hồ sơ thiết bị cho đặt số ngày nhắc và hiển thị giá trị áp dụng. Kiểm thử API trên SQL QA với giá trị 0, 30, để trống và số âm.
-- Hoàn tất bước 2 cho email nhắc kiểm định. Kiểm thử và áp dụng `scripts/patch_inspection_reminders.sql` vào SQL local. Trường trống dùng mặc định 90 ngày, giá trị 0 nhắc đúng ngày, bảng gửi chặn trùng theo thiết bị, kỳ và người nhận.
-- 2026-12-03 Hoàn tất nút mở/tắt camera và bộ đọc QR dự phòng. Người dùng đã xác nhận quét thành công trên điện thoại.
-- 2026-12-02 Nối trạng thái giấy phép vào trang đăng nhập React và xử lý phản hồi chặn đăng nhập.
-- 2026-12-02 Gom cập nhật nhập Excel, Quét QR, khởi động API và hướng dẫn PDF vào bản cập nhật Git.
-- 2026-12-02 Tạo `docs/HUONG_DAN_SU_DUNG_TOAN_HE_THONG.pdf` với mục lục liên kết và 20 chương.
-- 2026-12-02 Bỏ chạy bản vá cột mật khẩu khi khởi động API. Giữ `scripts/patch_matkhau_bcrypt.sql` cho DB cũ.
-- 2026-12-02 Tách thông báo HTTP, hỗ trợ quét QR và quyền camera trong `qltbyt-frontend/src/pages/scan/QrScanPage.tsx`.
-- 2026-12-02 Tạo `docs/HUONG_DAN_NHAN_SU.pdf`, `docs/HUONG_DAN_KHO_TVT.pdf`, `docs/HUONG_DAN_DON_VI.pdf`, `docs/HUONG_DAN_DANH_MUC.pdf` và `docs/HUONG_DAN_NHAT_KY_HE_THONG.pdf`.
-- 2026-12-02 Tạo `docs/HUONG_DAN_BAO_CAO_SO_LIEU.pdf`, `docs/HUONG_DAN_GOI_THAU_BAN_SUA.pdf` và `docs/HUONG_DAN_HO_SO_PHAP_LY.pdf`. Kiểm tra trực tiếp ảnh trang 2 của bản gói thầu.
-- 2026-12-02 Tạo `docs/HUONG_DAN_QUET_QR.pdf`, `docs/HUONG_DAN_KIEM_KE_TAI_SAN.pdf` và `docs/HUONG_DAN_NHAT_KY_SU_DUNG.pdf`.
-- 2026-12-02 Tạo `docs/HUONG_DAN_THIET_BI.pdf` cho danh sách, hồ sơ thiết bị và các chức năng con.
-- 2026-12-02 Tạo `docs/HUONG_DAN_XU_LY_SU_CO.pdf` với ảnh chụp giao diện và các bước thao tác.
-- 2026-12-02 Dùng chung popup nhập Excel và thêm `docs/excel-templates/Kiem_thu_Import_khoa_phong.xlsx`, `docs/excel-templates/Kiem_thu_Import_vat_tu.xlsx`.
-- 2026-12-02 Chặn mã thiết bị trùng khi nhập Excel, thêm bảng đánh dấu dòng lỗi và cập nhật hướng dẫn mẫu.
+- 2026-12-09 Thêm chọn và bỏ chọn toàn nhóm quyền trên trang vai trò — `RolesPage.tsx`.
+- 2026-12-09 Tạo PDF hướng dẫn phân quyền và thêm chương vào HDSD chung — `HUONG_DAN_PHAN_QUYEN.pdf`, `HUONG_DAN_SU_DUNG_TOAN_HE_THONG.pdf`.
+- 2026-12-09 Bố trí danh sách và chi tiết vai trò hai cột, thêm chế độ xem — `RolesPage.tsx`, `RolesPage.css`.
+- 2026-12-09 Tách danh sách quyền thành từng khung thoáng hơn — `RolesPage.tsx`, `RolesPage.css`.
+- 2026-12-09 Tách trang tạo/sửa vai trò và Việt hóa nhãn quyền — `RolesPage.tsx`.
+- 2026-12-09 Chạy API và frontend local với cờ phân quyền, xác minh proxy và bảo vệ route — `docs/NGHIEP_VU_PHAN_QUYEN.md`.
+- 2026-12-09 Sao lưu, vá schema và nạp vai trò trên CSDL local — `patch_roles_permissions.sql`, `seed_roles_permissions.sql`.
+- 2026-12-09 Hoàn thiện API phiên, giao diện quản trị vai trò và tài khoản, bảo vệ tải tệp — `RolesPage.tsx`, `UsersPage.tsx`, `ProtectedFilesMiddleware.cs`.
+- 2026-12-09 Viết tài liệu nghiệp vụ và hướng dẫn nghiệm thu — `docs/NGHIEP_VU_PHAN_QUYEN.md`.
+- 2026-12-09 Chuyển policy Tổng quan, Thông báo và route nhật ký cũ; kiểm thử phạm vi cache — `DevicePermissionPilotTests.cs`.
+- 2026-12-09 Chuyển policy danh mục, cài đặt và nhật ký hệ thống, kiểm thử quyền độc lập — `DevicePermissionPilotTests.cs`.
+- 2026-12-09 Chuyển policy hồ sơ pháp lý và ký số, kiểm thử phạm vi và chủ phiên — `DevicePermissionPilotTests.cs`.
+- 2026-12-09 Chuyển policy Kho TVT và Gói thầu, kiểm thử nhập/xuất kho và phạm vi thiết bị — `DevicePermissionPilotTests.cs`.
+- 2026-12-09 Chuyển policy khoa/phòng và nhân sự, kiểm thử phạm vi qua HTTP — `DevicePermissionPilotTests.cs`.
+- 2026-12-09 Chuyển policy kiểm kê và báo cáo, kiểm thử quyền tài chính qua HTTP — `ReportService.Kiemke.cs`, `DevicePermissionPilotTests.cs`.
+- 2026-12-09 Nghiệm thu HTTP pilot và chuyển xuất thiết bị, sự kiện, nhật ký — `DevicePermissionPilotTests.cs`, `DeviceAuthorization.cs`.
+- 2026-12-09 Ánh xạ policy cho 26 route thiết bị và bổ sung kiểm tra phạm vi khoa — `DeviceAuthorization.cs`, `DeviceAuthorizationTests.cs`.
+- 2026-12-09 Thêm API vai trò, gán vai trò và khóa bảo vệ admin cuối — `RolesController.cs`, `UserAccountService.cs`.
+- 2026-12-09 Build frontend và nghiệm thu tạo/gán vai trò trên Chrome với API giả lập, kiểm thử backend trên SQL Server — `DevicePermissionPilotTests.cs`.
