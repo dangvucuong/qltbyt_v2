@@ -32,6 +32,8 @@ public class CreateDeviceRequest
     public string? CalibrationDueMarker { get; set; }
     public string? InspectionDueMarker { get; set; }
     public string? PutIntoUseMarker { get; set; }
+    public DateTime? AcceptanceDate { get; set; }
+    public int? PutIntoUseYear { get; set; }
     public string? SpecializedName { get; set; }
     public DateTime? ReceivedDate { get; set; }
     public DateTime? InspectionExpiryDate { get; set; }

@@ -9,6 +9,9 @@ public class CreateDeviceRequestValidator : AbstractValidator<CreateDeviceReques
     {
         RuleFor(x => x.InspectionReminderDays).GreaterThanOrEqualTo(0)
             .WithMessage("Số ngày nhắc trước phải là số nguyên không âm.");
+        RuleFor(x => x.PutIntoUseYear).InclusiveBetween(1000, 9999)
+            .When(x => x.PutIntoUseYear.HasValue)
+            .WithMessage("Năm đưa vào sử dụng phải có 4 chữ số.");
 
         RuleFor(x => x.DeviceCode)
             .MaximumLength(50).WithMessage("Mã thiết bị tối đa 50 ký tự.")

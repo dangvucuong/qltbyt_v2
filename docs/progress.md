@@ -4,13 +4,13 @@
 - Nối trạng thái giấy phép vào trang đăng nhập React và nghiệm thu demo qua HTTPS.
 
 ## In progress
-- Quản trị giấy phép đã mở rộng trên dev. Nối trạng thái vào React và nghiệm thu demo vẫn để sau.
+- Trang đăng nhập React đã đọc trạng thái giấy phép. Còn nghiệm thu bản frontend mới qua HTTPS trên demo.
 
 ## Next
 1. Bật SMTP khi có tài khoản gửi thư — email sự cố đã soạn, hiện `Enabled: false`
 2. Deploy: `VITE_API_BASE_URL` để trống, build lại frontend, CORS `https://demo-quanlytbyt.sungroup.com.vn`, IIS chuyển `/api`, `/files`, `/captures`, `/hdbaotri` vào API `127.0.0.1:8016`
 3. Đăng nhập AD khi làm sau — `docs/PHUONG_AN_AD.md`
-4. Khi tiếp tục phần giấy phép, nối trạng thái vào trang đăng nhập React và nghiệm thu demo qua HTTPS.
+4. Nghiệm thu trang đăng nhập với giấy phép bị chặn và kiểm tra nút thử lại sau khi kích hoạt trên bản QA qua HTTPS.
 5. Nhắc hạn kiểm định qua email — triển khai Windows Service riêng, chạy hằng ngày lúc 06:00 giờ Việt Nam và chạy bù nếu lỡ lịch. Chuyển tác vụ nhắc cũ khỏi API khi đưa dịch vụ mới vào chạy.
    - Thêm trường Nhắc trước (ngày) cho từng thiết bị, mặc định 90 ngày nếu bỏ trống. Bỏ qua thiết bị chưa có hạn kiểm định.
    - Gửi SMTP cho admin và kỹ thuật viên phụ trách khoa/phòng. Lưu trạng thái theo thiết bị, kỳ kiểm định và người nhận để tránh gửi lặp, thử lại khi lỗi.
@@ -28,6 +28,7 @@
 - Khi mất kết nối, phiếu có hiệu lực dùng tối đa 72 giờ kể từ lúc phát hành và chỉ đến hạn giấy phép. Khi nhận phiếu thu hồi, API chặn nghiệp vụ ngay.
 
 ## Key files
+- `qltbyt-frontend/src/pages/LoginPage.tsx` — hiển thị trạng thái giấy phép và cho kiểm tra lại.
 - `QLTBYT.API/Services/DeviceService.Excel.cs` — đọc và kiểm tra dữ liệu thiết bị trước khi lưu.
 - `docs/excel-templates/Mau_Import_Danh_sach_thiet_bi.xlsx` — mẫu 34 cột có dòng minh họa.
 - `docs/HUONG_DAN_SU_DUNG.md` — hướng dẫn người dùng cuối
@@ -41,6 +42,7 @@
 - `scripts/db_QLTBYT.sql` — schema database đang chạy trên máy này
 
 ## Known issues / constraints
+- Tên miền demo chưa phân giải được từ máy hiện tại khi kiểm tra HTTPS.
 - Nhập Excel thiết bị 34 cột, khoa/phòng và vật tư cần triển khai bản API tương ứng.
 - Trang quản trị mặc định tắt và chỉ chạy qua HTTPS localhost khi bật.
 - Bộ test giấy phép đạt 2/2. Toàn solution đạt 46/61, số test lỗi vẫn là 15 như trước khi tích hợp.
@@ -50,6 +52,9 @@
 - Database local `db_QLTBYT` còn 22 thiết bị: 20 máy giữ lại và 2 máy QA. API đang chạy cần khởi động lại mới có bản kiểm kê mới
 
 ## Done (recent)
+- 2026-12-09 Đồng bộ tên ba khoa trong CSDL dev theo `docs/Demo PMQLTBYT.xlsx`.
+- 2026-12-09 Dọn dữ liệu thiết bị cũ và các liên kết trên CSDL dev, đối soát lô `docs/Demo PMQLTBYT.xlsx` sau khi xóa.
+- 2026-12-09 Nhập `docs/Demo PMQLTBYT.xlsx` vào CSDL dev và đối chiếu danh mục khoa/phòng. Áp dụng `scripts/patch_device_acceptance_and_use_year.sql`.
 - 2026-12-04 Thêm chức năng tự lưu User ID CA2 RS và serial chứng thư tại trang Tài khoản cá nhân.
 - 2026-12-04 Thêm `docs/HUONG_DAN_KY_SO.pdf` và cập nhật chương ký số trong `docs/HUONG_DAN_SU_DUNG_TOAN_HE_THONG.pdf`.
 - 2026-12-04 Quản trị tài khoản lưu User ID CA2 RS và serial chứng thư. Phiên ký dùng thông tin của tài khoản đăng nhập. Đã áp dụng `scripts/patch_user_signing_profile.sql` trên dev và chuyển cấu hình thử vào tài khoản admin local.
@@ -63,3 +68,15 @@
 - Hoàn tất bước 3 cho email nhắc kiểm định. Hồ sơ thiết bị cho đặt số ngày nhắc và hiển thị giá trị áp dụng. Kiểm thử API trên SQL QA với giá trị 0, 30, để trống và số âm.
 - Hoàn tất bước 2 cho email nhắc kiểm định. Kiểm thử và áp dụng `scripts/patch_inspection_reminders.sql` vào SQL local. Trường trống dùng mặc định 90 ngày, giá trị 0 nhắc đúng ngày, bảng gửi chặn trùng theo thiết bị, kỳ và người nhận.
 - 2026-12-03 Hoàn tất nút mở/tắt camera và bộ đọc QR dự phòng. Người dùng đã xác nhận quét thành công trên điện thoại.
+- 2026-12-02 Nối trạng thái giấy phép vào trang đăng nhập React và xử lý phản hồi chặn đăng nhập.
+- 2026-12-02 Gom cập nhật nhập Excel, Quét QR, khởi động API và hướng dẫn PDF vào bản cập nhật Git.
+- 2026-12-02 Tạo `docs/HUONG_DAN_SU_DUNG_TOAN_HE_THONG.pdf` với mục lục liên kết và 20 chương.
+- 2026-12-02 Bỏ chạy bản vá cột mật khẩu khi khởi động API. Giữ `scripts/patch_matkhau_bcrypt.sql` cho DB cũ.
+- 2026-12-02 Tách thông báo HTTP, hỗ trợ quét QR và quyền camera trong `qltbyt-frontend/src/pages/scan/QrScanPage.tsx`.
+- 2026-12-02 Tạo `docs/HUONG_DAN_NHAN_SU.pdf`, `docs/HUONG_DAN_KHO_TVT.pdf`, `docs/HUONG_DAN_DON_VI.pdf`, `docs/HUONG_DAN_DANH_MUC.pdf` và `docs/HUONG_DAN_NHAT_KY_HE_THONG.pdf`.
+- 2026-12-02 Tạo `docs/HUONG_DAN_BAO_CAO_SO_LIEU.pdf`, `docs/HUONG_DAN_GOI_THAU_BAN_SUA.pdf` và `docs/HUONG_DAN_HO_SO_PHAP_LY.pdf`. Kiểm tra trực tiếp ảnh trang 2 của bản gói thầu.
+- 2026-12-02 Tạo `docs/HUONG_DAN_QUET_QR.pdf`, `docs/HUONG_DAN_KIEM_KE_TAI_SAN.pdf` và `docs/HUONG_DAN_NHAT_KY_SU_DUNG.pdf`.
+- 2026-12-02 Tạo `docs/HUONG_DAN_THIET_BI.pdf` cho danh sách, hồ sơ thiết bị và các chức năng con.
+- 2026-12-02 Tạo `docs/HUONG_DAN_XU_LY_SU_CO.pdf` với ảnh chụp giao diện và các bước thao tác.
+- 2026-12-02 Dùng chung popup nhập Excel và thêm `docs/excel-templates/Kiem_thu_Import_khoa_phong.xlsx`, `docs/excel-templates/Kiem_thu_Import_vat_tu.xlsx`.
+- 2026-12-02 Chặn mã thiết bị trùng khi nhập Excel, thêm bảng đánh dấu dòng lỗi và cập nhật hướng dẫn mẫu.

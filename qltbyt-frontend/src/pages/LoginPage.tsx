@@ -1,11 +1,21 @@
 import { Alert, Button, Card, Form, Input, message, Typography } from 'antd';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import axios from 'axios';
 import axiosClient from '@/api/axiosClient';
 import type { ApiResponse, LoginResponse } from '@/types/api';
 import { useAuthStore } from '@/store/authStore';
 import { userMessage } from '@/utils/userMessage';
+
+function licenseMessage(status: unknown) {
+  switch (status) {
+    case 'pending': return 'Giấy phép đang chờ cấp. Vui lòng liên hệ quản trị viên.';
+    case 'expired': return 'Giấy phép đã hết hạn. Vui lòng liên hệ quản trị viên để gia hạn.';
+    case 'revoked': return 'Giấy phép đã bị thu hồi. Vui lòng liên hệ quản trị viên.';
+    case 'unverified': return 'Chưa xác minh được giấy phép. Vui lòng thử lại hoặc liên hệ quản trị viên.';
+    default: return '';
+  }
+}
 
 export function LoginPage() {
   const navigate = useNavigate();
@@ -14,11 +24,34 @@ export function LoginPage() {
 
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [licenseError, setLicenseError] = useState('');
+  const [statusAttempt, setStatusAttempt] = useState(0);
+
+  useEffect(() => {
+    if (token) return;
+    const controller = new AbortController();
+    axiosClient.get<{ status?: unknown }>('/api/license/status', {
+      signal: controller.signal,
+      timeout: 10000,
+    }).then(({ data }) => {
+      if (controller.signal.aborted) return;
+      const blocked = licenseMessage(data?.status);
+      if (blocked || (statusAttempt > 0 && data?.status === 'active')) {
+        setLicenseError(blocked);
+      }
+    }).catch(() => {
+      // The status route is only available in Production. Login remains authoritative.
+      if (!controller.signal.aborted && statusAttempt > 0) {
+        message.error('Không kiểm tra lại được giấy phép. Vui lòng thử lại.');
+      }
+    });
+    return () => controller.abort();
+  }, [token, statusAttempt]);
 
   if (token) return <Navigate to="/dashboard" replace />;
 
   const onFinish = async (values: { username: string; password: string }) => {
-    if (submitting) return;
+    if (submitting || licenseError) return;
     setSubmitting(true);
     setError('');
     try {
@@ -36,7 +69,11 @@ export function LoginPage() {
       navigate('/dashboard');
     } catch (err: unknown) {
       const status = axios.isAxiosError(err) ? err.response?.status : undefined;
-      if (status === 401) setError('Sai tên đăng nhập hoặc mật khẩu.');
+      const blocked = axios.isAxiosError(err) && status === 503
+        ? licenseMessage(err.response?.data?.status)
+        : '';
+      if (blocked) setLicenseError(blocked);
+      else if (status === 401) setError('Sai tên đăng nhập hoặc mật khẩu.');
       else if (status === 404) setError('Không tìm thấy dịch vụ đăng nhập. Hãy liên hệ quản trị viên.');
       else setError(userMessage(err, 'Không đăng nhập được. Vui lòng kiểm tra thông tin và thử lại.'));
     } finally {
@@ -78,6 +115,19 @@ export function LoginPage() {
             Sử dụng tài khoản được cấp để truy cập hệ thống.
           </Typography.Paragraph>
           {error && <Alert className="workflow-notice" type="error" showIcon message={error} />}
+          {licenseError && (
+            <Alert
+              className="workflow-notice"
+              type="warning"
+              showIcon
+              message={licenseError}
+              action={
+                <Button size="small" onClick={() => setStatusAttempt((attempt) => attempt + 1)}>
+                  Kiểm tra lại
+                </Button>
+              }
+            />
+          )}
           <Form layout="vertical" onFinish={onFinish} size="large">
             <Form.Item
               name="username"
@@ -93,7 +143,7 @@ export function LoginPage() {
             >
               <Input.Password placeholder="Mật khẩu" autoComplete="current-password" />
             </Form.Item>
-            <Button type="primary" htmlType="submit" block loading={submitting} style={{ height: 44 }}>
+            <Button type="primary" htmlType="submit" block loading={submitting} disabled={!!licenseError} style={{ height: 44 }}>
               Đăng nhập
             </Button>
             <div style={{ textAlign: 'center', marginTop: 12 }}>

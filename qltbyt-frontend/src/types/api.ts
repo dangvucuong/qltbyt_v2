@@ -68,6 +68,8 @@ export interface DeviceDetail extends DeviceListItem {
   calibrationDueMarker?: string;
   inspectionDueMarker?: string;
   putIntoUseMarker?: string;
+  acceptanceDate?: string;
+  putIntoUseYear?: number;
   specializedName?: string;
   /** Tên file hợp đồng bảo trì (IDHoso / HDBaotri/{id}/) */
   legalDocumentRef?: string;

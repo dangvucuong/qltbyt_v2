@@ -32,6 +32,8 @@ public class MappingProfile : Profile
 
         CreateMap<UpdateDeviceRequest, Device>()
             .ForMember(d => d.Id, o => o.Ignore())
+              .ForMember(d => d.AcceptanceDate, o => o.Ignore())
+              .ForMember(d => d.PutIntoUseYear, o => o.Ignore())
             .ForMember(d => d.InspectionReminderDays, o => o.PreCondition(s => s.HasInspectionReminderDays))
             .ForMember(d => d.DeviceCode, o => o.Ignore())
             .ForMember(d => d.LegalDocumentRef, o => o.Ignore())

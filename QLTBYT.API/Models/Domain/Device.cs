@@ -37,6 +37,12 @@ public class Device
     [Column("Ngaytiepnhan")]
     public DateTime? ReceivedDate { get; set; }
 
+    [Column("Ngaynghiemthu", TypeName = "date")]
+    public DateTime? AcceptanceDate { get; set; }
+
+    [Column("Namduavaosd")]
+    public int? PutIntoUseYear { get; set; }
+
     [Column("Donvibaotri")]
     public int? MaintenanceOrgId { get; set; }
 

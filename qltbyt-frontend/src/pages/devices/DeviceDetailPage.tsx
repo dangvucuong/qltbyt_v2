@@ -533,8 +533,15 @@ export function DeviceDetailPage() {
               {d.receivedDate ? dayjs(d.receivedDate).format('DD/MM/YYYY') : '—'}
             </span>
           </Descriptions.Item>
+          <Descriptions.Item label="Ngày nghiệm thu">
+            <span className="device-detail-nowrap">
+              {d.acceptanceDate ? dayjs(d.acceptanceDate).format('DD/MM/YYYY') : '—'}
+            </span>
+          </Descriptions.Item>
           <Descriptions.Item label="Đưa vào sử dụng">
-            <span className="device-detail-nowrap">{formatMarker(d.putIntoUseMarker)}</span>
+            <span className="device-detail-nowrap">
+              {d.putIntoUseMarker ? formatMarker(d.putIntoUseMarker) : d.putIntoUseYear ?? '—'}
+            </span>
           </Descriptions.Item>
           <Descriptions.Item label="Mốc bảo hành">
             <span className="device-detail-nowrap">{formatMarker(d.warrantyDueMarker)}</span>

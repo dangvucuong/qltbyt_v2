@@ -180,6 +180,12 @@ public partial class DeviceService
             request.UnitPrice = Number("Đơn giá (VNĐ)", whole: true)?.ToString("0", CultureInfo.InvariantCulture);
             request.TotalAmount = Number("Thành tiền / nguyên giá (VNĐ)", whole: true)?.ToString("0", CultureInfo.InvariantCulture);
             request.ReceivedDate = Date("Ngày tiếp nhận");
+            request.AcceptanceDate = Date("Ngày nghiệm thu");
+            var putIntoUseYear = Number("Năm đưa vào sử dụng", whole: true);
+            if (putIntoUseYear is >= 1000 and <= 9999)
+                request.PutIntoUseYear = (int)putIntoUseYear.Value;
+            else if (putIntoUseYear.HasValue)
+                Issue("Năm đưa vào sử dụng", "Năm không hợp lệ.", "Nhập năm có 4 chữ số.");
             request.PutIntoUseMarker = Marker("Thời gian đưa vào sử dụng");
             request.WarrantyDueMarker = Marker("Mốc thời gian bảo hành");
             request.MaintenanceDueMarker = Marker("Mốc thời gian bảo trì");

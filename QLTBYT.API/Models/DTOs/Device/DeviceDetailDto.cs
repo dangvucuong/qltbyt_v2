@@ -45,6 +45,8 @@ public class DeviceDetailDto
     public string? CalibrationDueMarker { get; set; }
     public string? InspectionDueMarker { get; set; }
     public string? PutIntoUseMarker { get; set; }
+    public DateTime? AcceptanceDate { get; set; }
+    public int? PutIntoUseYear { get; set; }
     public string? SpecializedName { get; set; }
     public string? LegalDocumentRef { get; set; }
 
